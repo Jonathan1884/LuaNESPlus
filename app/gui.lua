@@ -10,7 +10,7 @@ function Gui.new(platform,settings_path)
  local saved=Settings.load(settings_path); local setup=Setup.new(settings_path)
  local self=setmetatable({p=platform,path=settings_path,setup=setup,stage=setup.stage,
   page=setup.stage=="complete" and "Games" or "Setup",prefs=UI.validate(saved.preferences),
-  games={},status="",hits={},capture=nil,folder_pending=false},Gui)
+  games={},game_page=1,status="",hits={},capture=nil,folder_pending=false},Gui)
  if self.stage=="complete" then self:scan() end
  return self
 end
@@ -25,7 +25,7 @@ function Gui:save()
  if not ok then self.status=tostring(err) end
 end
 function Gui:scan()
- self.games={}; local path=self.setup.games_directory
+ self.games={}; self.game_page=1; local path=self.setup.games_directory
  if not path then return end
  local results,errors=FS.scan(path,nil)
  for _,entry in ipairs(results) do
@@ -87,10 +87,18 @@ function Gui:draw_games()
   self:label(42,174,"No supported game files found.",muted)
   self:label(42,208,self.setup.games_directory or "Choose a games folder in setup.",muted)
  else
-  for i,g in ipairs(self.games) do
-   local col=(i-1)%3; local row=math.floor((i-1)/3)
-   self:button(42+col*345,166+row*76,320,58,g.title,function() self.status="Game selected: "..g.title..". Emulator launch integration is next." end)
+  local page_size=18
+  local first=(self.game_page-1)*page_size+1
+  local last=math.min(#self.games,first+page_size-1)
+  for i=first,last do
+   local slot=i-first; local col=slot%3; local row=math.floor(slot/3); local game=self.games[i]
+   self:button(42+col*345,166+row*76,320,58,game.title,function()
+    self.status="Game selected: "..game.title..". Emulator launch integration is next."
+   end)
   end
+  if self.game_page>1 then self:button(42,630,150,42,"Previous",function() self.game_page=self.game_page-1 end) end
+  if last<#self.games then self:button(210,630,150,42,"Next",function() self.game_page=self.game_page+1 end) end
+  self:label(390,640,"Page "..self.game_page.." / "..math.max(1,math.ceil(#self.games/page_size)),muted)
  end
  if self.status~="" then self:label(42,680,self.status,muted) end
 end
