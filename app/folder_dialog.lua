@@ -10,9 +10,9 @@ typedef struct {
 HRESULT __stdcall CoInitializeEx(void*,unsigned long);
 void __stdcall CoUninitialize(void);
 void *__stdcall SHBrowseForFolderW(BROWSEINFOW*);
-BOOL __stdcall SHGetPathFromIDListW(void*,WCHAR*);
+int __stdcall SHGetPathFromIDListW(void*,WCHAR*);
 void __stdcall CoTaskMemFree(void*);
-int __stdcall WideCharToMultiByte(unsigned int,unsigned long,const WCHAR*,int,char*,int,const char*,BOOL*);
+int __stdcall WideCharToMultiByte(unsigned int,unsigned long,const WCHAR*,int,char*,int,const char*,int*);
 ]]
 local shell=ffi.load("shell32"); local ole=ffi.load("ole32"); local kernel=ffi.load("kernel32")
 local M={}
