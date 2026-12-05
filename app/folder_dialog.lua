@@ -2,17 +2,17 @@
 -- callback: SDL's native folder-dialog callback is permitted to run off-thread.
 local ffi=require("ffi")
 ffi.cdef[[
-typedef unsigned short WCHAR; typedef unsigned long DWORD; typedef int BOOL; typedef long HRESULT;
+typedef unsigned short WCHAR; typedef long HRESULT;
 typedef struct {
  void *hwndOwner; void *pidlRoot; WCHAR *displayName; const WCHAR *title;
  unsigned int flags; void *callback; long lParam; int image;
 } BROWSEINFOW;
-HRESULT __stdcall CoInitializeEx(void*,DWORD);
+HRESULT __stdcall CoInitializeEx(void*,unsigned long);
 void __stdcall CoUninitialize(void);
 void *__stdcall SHBrowseForFolderW(BROWSEINFOW*);
 BOOL __stdcall SHGetPathFromIDListW(void*,WCHAR*);
 void __stdcall CoTaskMemFree(void*);
-int __stdcall WideCharToMultiByte(unsigned int,DWORD,const WCHAR*,int,char*,int,const char*,BOOL*);
+int __stdcall WideCharToMultiByte(unsigned int,unsigned long,const WCHAR*,int,char*,int,const char*,BOOL*);
 ]]
 local shell=ffi.load("shell32"); local ole=ffi.load("ole32"); local kernel=ffi.load("kernel32")
 local M={}
