@@ -5,7 +5,7 @@ ffi.cdef[[
 typedef unsigned short WCHAR; typedef unsigned long DWORD; typedef int BOOL; typedef long HRESULT;
 typedef struct {
  void *hwndOwner; void *pidlRoot; WCHAR *displayName; const WCHAR *title;
- unsigned int flags; void *callback; intptr_t lParam; int image;
+ unsigned int flags; void *callback; long lParam; int image;
 } BROWSEINFOW;
 HRESULT __stdcall CoInitializeEx(void*,DWORD);
 void __stdcall CoUninitialize(void);
