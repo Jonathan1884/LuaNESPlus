@@ -9,9 +9,11 @@ local Gui={}; Gui.__index=Gui
 local white={238,241,247}; local muted={153,164,181}; local panel={31,37,49}; local accent={54,112,184}
 function Gui.new(platform,settings_path)
  local saved=Settings.load(settings_path); local setup=Setup.new(settings_path)
- return setmetatable({p=platform,path=settings_path,setup=setup,stage=setup.stage,
+ local self=setmetatable({p=platform,path=settings_path,setup=setup,stage=setup.stage,
   page=setup.stage=="complete" and "Games" or "Setup",prefs=UI.validate(saved.preferences),
   games={},status="",hits={},capture=nil,folder_pending=false},Gui)
+ if self.stage=="complete" then self:scan() end
+ return self
 end
 function Gui:label(x,y,s,c) self.p:text(tostring(s),x,y,(c or white)[1],(c or white)[2],(c or white)[3]) end
 function Gui:button(x,y,w,h,s,fn,active)
