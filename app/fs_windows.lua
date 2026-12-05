@@ -1,14 +1,14 @@
 -- Unicode-aware Win32 directory adapter (UTF-8 Lua strings <-> UTF-16 Win32).
 local ffi=require("ffi")
 ffi.cdef[[
-typedef unsigned long DWORD;
+typedef void *LUA_HANDLE; typedef unsigned long DWORD;
 typedef struct { DWORD low,high; } LUA_FILETIME;
 typedef struct {
  DWORD attributes; LUA_FILETIME creation,access,write;
  DWORD size_high,size_low,reserved0,reserved1;
  unsigned short filename[260]; unsigned short alternate[14];
 } LUA_FIND_DATAW;
-HANDLE __stdcall FindFirstFileW(const unsigned short*,LUA_FIND_DATAW*);
+LUA_HANDLE __stdcall FindFirstFileW(const unsigned short*,LUA_FIND_DATAW*);
 int __stdcall FindNextFileW(void*,LUA_FIND_DATAW*);
 int __stdcall FindClose(void*);
 DWORD __stdcall GetFileAttributesW(const unsigned short*);
