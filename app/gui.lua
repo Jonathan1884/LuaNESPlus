@@ -14,10 +14,10 @@ function Gui.new(platform,settings_path)
  if self.stage=="complete" then self:scan() end
  return self
 end
-function Gui:label(x,y,s,c) self.p:text(tostring(s),x,y,(c or white)[1],(c or white)[2],(c or white)[3]) end
-function Gui:button(x,y,w,h,s,fn,active)
+function Gui:label(x,y,s,c,direction) self.p:text(tostring(s),x,y,(c or white)[1],(c or white)[2],(c or white)[3],direction) end
+function Gui:button(x,y,w,h,s,fn,active,direction)
  self.p:rect(x,y,w,h,active and accent[1] or panel[1],active and accent[2] or panel[2],active and accent[3] or panel[3])
- self:label(x+13,y+10,s)
+ self:label(x+13,y+10,s,white,direction)
  self.hits[#self.hits+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
 function Gui:save()
@@ -46,14 +46,14 @@ function Gui:draw_setup()
   self:label(42,120,"Choose app language",white)
   for i,heading in ipairs(i18n.get_onboarding_headings()) do
    local col=math.floor((i-1)/5); local row=(i-1)%5
-   self:label(42+col*520,158+row*38,heading.text,muted)
+   self:label(42+col*520,158+row*38,heading.text,muted,heading.direction)
   end
   for i,lang in ipairs(i18n.languages) do
    local col=(i-1)%2; local row=math.floor((i-1)/2)
    self:button(42+col*360,365+row*64,330,48,lang.native,function()
     local ok,err=self.setup:choose_language(lang.code)
     if ok then self.stage="games_directory" else self.status=tostring(err) end
-   end)
+   end,false,lang.direction)
   end
  else
   self:label(42,122,"Choose your games directory",white)
