@@ -74,11 +74,11 @@ function M:text(value,x,y,r,g,b,direction)
  local texture=self.textures[key]; local w,h=0,0
  if texture==nil then
   local wp,hp=ffi.new("int[1]"),ffi.new("int[1]")
-  if not self.ttf.TTF_GetStringSize(self.font,value,0,wp,hp) then return end
+  if not self.ttf.TTF_GetStringSize(self.font,value,0,wp,hp) then self.ttf.TTF_SetFontDirection(self.font,4); return end
   local surface=self.ttf.TTF_RenderText_Blended(self.font,value,0,ffi.new("SDL_Color",{r,g,b,255}))
-  if surface==nil then return end
+  if surface==nil then self.ttf.TTF_SetFontDirection(self.font,4); return end
   texture=self.sdl.SDL_CreateTextureFromSurface(self.renderer,surface); self.sdl.SDL_DestroySurface(surface)
-  if texture==nil then return end
+  if texture==nil then self.ttf.TTF_SetFontDirection(self.font,4); return end
   self.textures[key]=texture; w,h=wp[0],hp[0]
  else
   local wp,hp=ffi.new("int[1]"),ffi.new("int[1]")
