@@ -82,7 +82,7 @@ function M:text(value,x,y,r,g,b,direction)
   self.textures[key]=texture; w,h=wp[0],hp[0]
  else
   local wp,hp=ffi.new("int[1]"),ffi.new("int[1]")
-  if not self.ttf.TTF_GetStringSize(self.font,value,wp,hp) then return end
+  if not self.ttf.TTF_GetStringSize(self.font,value,0,wp,hp) then return end
   w,h=wp[0],hp[0]
  end
  self.sdl.SDL_RenderTexture(self.renderer,texture,nil,ffi.new("SDL_FRect",{x,y,w,h}))
