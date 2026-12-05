@@ -75,7 +75,8 @@ local function write_atomic(path,data)
  local h=w.k.CreateFileW(p,0x40000000,0,nil,2,0x80,nil)
  if h==w.ffi.cast("void*",-1) then return nil,"Could not create temporary settings file (Win32 "..tonumber(w.k.GetLastError())..")" end
  local written=w.ffi.new("unsigned long[1]")
- local ok=w.k.WriteFile(h,data,#data,written,nil)
+ local bytes=w.ffi.cast("const char*",data)
+ local ok=w.k.WriteFile(h,bytes,#data,written,nil)
  local close_ok=w.k.CloseHandle(h)
  if ok==0 or tonumber(written[0])~=#data or close_ok==0 then
   w.k.DeleteFileW(p)
