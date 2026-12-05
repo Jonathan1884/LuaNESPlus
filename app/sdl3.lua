@@ -11,7 +11,11 @@ typedef struct SDL_MouseButtonEvent {
  Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; Uint32 which;
  Uint8 button; bool down; Uint8 clicks; Uint8 padding; float x,y;
 } SDL_MouseButtonEvent;
-typedef union SDL_Event { Uint32 type; SDL_MouseButtonEvent button; Uint8 padding[128]; } SDL_Event;
+typedef struct SDL_KeyboardEvent {
+ Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; Uint32 which;
+ int scancode; int key; unsigned short mod; unsigned short raw; bool down; bool repeat;
+} SDL_KeyboardEvent;
+typedef union SDL_Event { Uint32 type; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; Uint8 padding[128]; } SDL_Event;
 int SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
 SDL_Window *SDL_CreateWindow(const char*,int,int,Uint32); SDL_Renderer *SDL_CreateRenderer(SDL_Window*,const char*);
 void SDL_DestroyWindow(SDL_Window*); void SDL_DestroyRenderer(SDL_Renderer*);
@@ -82,6 +86,12 @@ function M:poll()
  if not self.sdl.SDL_PollEvent(e) then return nil end
  if e.type==0x100 then return {type="quit"} end
  if e.type==0x401 and e.button.down then return {type="click",x=e.button.x,y=e.button.y} end
+ if e.type==0x300 and e.key.down then
+  local names={[13]="Return",[27]="Escape",[32]="Space"}
+  local key=e.key.key
+  local name=names[key] or (key>=97 and key<=122 and string.char(key-32)) or nil
+  if name then return {type="key",name=name} end
+ end
  return {type="other"}
 end
 function M:choose_folder(default_path,callback)
