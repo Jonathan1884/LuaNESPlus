@@ -25,7 +25,7 @@ bool SDL_RenderClear(SDL_Renderer*); bool SDL_RenderFillRect(SDL_Renderer*,const
 bool SDL_RenderPresent(SDL_Renderer*); bool SDL_RenderTexture(SDL_Renderer*,SDL_Texture*,const SDL_FRect*,const SDL_FRect*);
 void SDL_DestroyTexture(SDL_Texture*); SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer*,SDL_Surface*);
 void SDL_DestroySurface(SDL_Surface*); void SDL_Delay(Uint32);
-bool TTF_Init(void); void TTF_Quit(void); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
+bool TTF_Init(void); void TTF_Quit(void); bool TTF_SetFontDirection(TTF_Font*,int); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
 SDL_Surface *TTF_RenderText_Blended(TTF_Font*,const char*,unsigned int,SDL_Color);
 bool TTF_GetStringSize(TTF_Font*,const char*,unsigned int,int*,int*);
 ]]
@@ -67,8 +67,10 @@ function M:rect(x,y,w,h,r,g,b)
  self.sdl.SDL_SetRenderDrawColor(self.renderer,r,g,b,255)
  self.sdl.SDL_RenderFillRect(self.renderer,ffi.new("SDL_FRect",{x,y,w,h}))
 end
-function M:text(value,x,y,r,g,b)
- local key=value.."|"..r..","..g..","..b
+function M:text(value,x,y,r,g,b,direction)
+ local rtl=direction=="rtl"
+ self.ttf.TTF_SetFontDirection(self.font,rtl and 5 or 4)
+ local key=value.."|"..r..","..g..","..b.."|"..tostring(direction or "ltr")
  local texture=self.textures[key]; local w,h=0,0
  if texture==nil then
   local wp,hp=ffi.new("int[1]"),ffi.new("int[1]")
@@ -84,6 +86,7 @@ function M:text(value,x,y,r,g,b)
   w,h=wp[0],hp[0]
  end
  self.sdl.SDL_RenderTexture(self.renderer,texture,nil,ffi.new("SDL_FRect",{x,y,w,h}))
+ self.ttf.TTF_SetFontDirection(self.font,4)
 end
 function M:begin()
  self.sdl.SDL_SetRenderDrawColor(self.renderer,18,21,29,255); self.sdl.SDL_RenderClear(self.renderer)
