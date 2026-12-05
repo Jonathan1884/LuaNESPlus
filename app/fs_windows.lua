@@ -2,16 +2,16 @@
 local ffi=require("ffi")
 ffi.cdef[[
 typedef void *LUA_HANDLE; typedef unsigned long DWORD;
-typedef struct { DWORD low,high; } LUA_FILETIME;
+typedef struct { unsigned long low,high; } LUA_FILETIME;
 typedef struct {
- DWORD attributes; LUA_FILETIME creation,access,write;
- DWORD size_high,size_low,reserved0,reserved1;
+ unsigned long attributes; LUA_FILETIME creation,access,write;
+ unsigned long size_high,size_low,reserved0,reserved1;
  unsigned short filename[260]; unsigned short alternate[14];
 } LUA_FIND_DATAW;
 LUA_HANDLE __stdcall FindFirstFileW(const unsigned short*,LUA_FIND_DATAW*);
 int __stdcall FindNextFileW(void*,LUA_FIND_DATAW*);
 int __stdcall FindClose(void*);
-DWORD __stdcall GetFileAttributesW(const unsigned short*);
+unsigned long __stdcall GetFileAttributesW(const unsigned short*);
 int __stdcall MultiByteToWideChar(unsigned int,DWORD,const char*,int,unsigned short*,int);
 int __stdcall WideCharToMultiByte(unsigned int,DWORD,const unsigned short*,int,char*,int,const char*,int*);
 ]]
