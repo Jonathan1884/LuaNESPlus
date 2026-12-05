@@ -26,7 +26,7 @@ void SDL_DestroyTexture(SDL_Texture*); SDL_Texture *SDL_CreateTextureFromSurface
 void SDL_DestroySurface(SDL_Surface*); void SDL_Delay(Uint32);
 typedef void (*SDL_DialogFileCallback)(void*,const char * const*,int);
 void SDL_ShowOpenFolderDialog(SDL_DialogFileCallback,void*,SDL_Window*,const char*,bool);
-bool TTF_Init(void); void TTF_Quit(void); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*);
+bool TTF_Init(void); void TTF_Quit(void); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
 SDL_Surface *TTF_RenderUTF8_Blended(TTF_Font*,const char*,SDL_Color);
 bool TTF_GetStringSize(TTF_Font*,const char*,int*,int*);
 ]]
@@ -52,6 +52,15 @@ function M.new()
  if self.font==nil then
   sdl.SDL_DestroyRenderer(renderer); sdl.SDL_DestroyWindow(win); ttf.TTF_Quit(); sdl.SDL_Quit()
   return nil,"No font found. Bundle assets/fonts/NotoSans-Regular.ttf."
+ end
+ self.fallback_fonts={}
+ local fallback_paths={"assets/fonts/NotoSansCJK-Regular.ttc","assets/fonts/NotoNaskhArabic-Regular.ttf"}
+ for _,path in ipairs(fallback_paths) do
+  local fallback=ttf.TTF_OpenFont(path,18)
+  if fallback~=nil then
+   if ttf.TTF_AddFallbackFont(self.font,fallback) then self.fallback_fonts[#self.fallback_fonts+1]=fallback
+   else ttf.TTF_CloseFont(fallback) end
+  end
  end
  return self
 end
@@ -105,6 +114,7 @@ function M:choose_folder(default_path,callback)
 end
 function M:shutdown()
  for _,texture in pairs(self.textures) do self.sdl.SDL_DestroyTexture(texture) end
+ for _,font in ipairs(self.fallback_fonts or {}) do self.ttf.TTF_CloseFont(font) end
  if self.font then self.ttf.TTF_CloseFont(self.font) end
  self.sdl.SDL_DestroyRenderer(self.renderer); self.sdl.SDL_DestroyWindow(self.window)
  self.ttf.TTF_Quit(); self.sdl.SDL_Quit()
