@@ -38,7 +38,7 @@ function M.new()
  if not ttf.TTF_Init() then sdl.SDL_Quit(); return nil,"TTF_Init: "..geterr(sdl) end
  local win=sdl.SDL_CreateWindow("LuaNESPlus",1120,760,0x20)
  if win==nil then ttf.TTF_Quit(); sdl.SDL_Quit(); return nil,"SDL_CreateWindow: "..geterr(sdl) end
- local renderer=sdl.SDL_CreateRenderer(win,nil)
+ local renderer=sdl.SDL_CreateRenderer(win,"software")
  if renderer==nil then sdl.SDL_DestroyWindow(win); ttf.TTF_Quit(); sdl.SDL_Quit(); return nil,"SDL_CreateRenderer: "..geterr(sdl) end
  local self={sdl=sdl,ttf=ttf,window=win,renderer=renderer,textures={}}
  local candidates={"assets/fonts/NotoSans-Regular.ttf",
