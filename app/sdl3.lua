@@ -1,6 +1,7 @@
 -- Minimal SDL3 + SDL_ttf UI layer for LuaJIT x86.
 -- Runtime DLLs: SDL3.dll and SDL3_ttf.dll. Font: assets/fonts/NotoSans-Regular.ttf.
 local ffi=require("ffi")
+local FolderDialog=require("app.folder_dialog")
 ffi.cdef[[
 typedef unsigned char Uint8; typedef unsigned int Uint32; typedef unsigned long long Uint64;
 typedef struct SDL_Window SDL_Window; typedef struct SDL_Renderer SDL_Renderer;
@@ -24,8 +25,6 @@ bool SDL_RenderClear(SDL_Renderer*); bool SDL_RenderFillRect(SDL_Renderer*,const
 bool SDL_RenderPresent(SDL_Renderer*); bool SDL_RenderTexture(SDL_Renderer*,SDL_Texture*,const SDL_FRect*,const SDL_FRect*);
 void SDL_DestroyTexture(SDL_Texture*); SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer*,SDL_Surface*);
 void SDL_DestroySurface(SDL_Surface*); void SDL_Delay(Uint32);
-typedef void (*SDL_DialogFileCallback)(void*,const char * const*,int);
-void SDL_ShowOpenFolderDialog(SDL_DialogFileCallback,void*,SDL_Window*,const char*,bool);
 bool TTF_Init(void); void TTF_Quit(void); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
 SDL_Surface *TTF_RenderUTF8_Blended(TTF_Font*,const char*,SDL_Color);
 bool TTF_GetStringSize(TTF_Font*,const char*,int*,int*);
@@ -103,14 +102,11 @@ function M:poll()
  end
  return {type="other"}
 end
-function M:choose_folder(default_path,callback)
- local cb=ffi.cast("SDL_DialogFileCallback",function(_,files,_)
-  if files==nil then callback(nil,"Folder picker failed")
-  elseif files[0]==nil then callback(nil,"cancelled")
-  else callback(ffi.string(files[0]),nil) end
- end)
- self.folder_callback=cb
- self.sdl.SDL_ShowOpenFolderDialog(cb,nil,self.window,default_path,false)
+function M:choose_folder(_default_path,callback)
+ local ok,path=pcall(FolderDialog.choose)
+ if not ok then callback(nil,tostring(path))
+ elseif path then callback(path,nil)
+ else callback(nil,"cancelled") end
 end
 function M:shutdown()
  for _,texture in pairs(self.textures) do self.sdl.SDL_DestroyTexture(texture) end
