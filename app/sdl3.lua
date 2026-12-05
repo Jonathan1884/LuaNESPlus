@@ -17,7 +17,7 @@ typedef struct SDL_KeyboardEvent {
  int scancode; int key; unsigned short mod; unsigned short raw; bool down; bool repeat;
 } SDL_KeyboardEvent;
 typedef union SDL_Event { Uint32 type; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; Uint8 padding[128]; } SDL_Event;
-int SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
+bool SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
 SDL_Window *SDL_CreateWindow(const char*,int,int,Uint32); SDL_Renderer *SDL_CreateRenderer(SDL_Window*,const char*);
 void SDL_DestroyWindow(SDL_Window*); void SDL_DestroyRenderer(SDL_Renderer*);
 bool SDL_PollEvent(SDL_Event*); bool SDL_SetRenderDrawColor(SDL_Renderer*,Uint8,Uint8,Uint8,Uint8);
@@ -26,8 +26,8 @@ bool SDL_RenderPresent(SDL_Renderer*); bool SDL_RenderTexture(SDL_Renderer*,SDL_
 void SDL_DestroyTexture(SDL_Texture*); SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer*,SDL_Surface*);
 void SDL_DestroySurface(SDL_Surface*); void SDL_Delay(Uint32);
 bool TTF_Init(void); void TTF_Quit(void); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
-SDL_Surface *TTF_RenderUTF8_Blended(TTF_Font*,const char*,SDL_Color);
-bool TTF_GetStringSize(TTF_Font*,const char*,int*,int*);
+SDL_Surface *TTF_RenderText_Blended(TTF_Font*,const char*,unsigned int,SDL_Color);
+bool TTF_GetStringSize(TTF_Font*,const char*,unsigned int,int*,int*);
 ]]
 local M={}
 local function geterr(lib) local p=lib.SDL_GetError(); return p~=nil and ffi.string(p) or "unknown SDL error" end
@@ -72,8 +72,8 @@ function M:text(value,x,y,r,g,b)
  local texture=self.textures[key]; local w,h=0,0
  if texture==nil then
   local wp,hp=ffi.new("int[1]"),ffi.new("int[1]")
-  if not self.ttf.TTF_GetStringSize(self.font,value,wp,hp) then return end
-  local surface=self.ttf.TTF_RenderUTF8_Blended(self.font,value,ffi.new("SDL_Color",{r,g,b,255}))
+  if not self.ttf.TTF_GetStringSize(self.font,value,0,wp,hp) then return end
+  local surface=self.ttf.TTF_RenderText_Blended(self.font,value,0,ffi.new("SDL_Color",{r,g,b,255}))
   if surface==nil then return end
   texture=self.sdl.SDL_CreateTextureFromSurface(self.renderer,surface); self.sdl.SDL_DestroySurface(surface)
   if texture==nil then return end
