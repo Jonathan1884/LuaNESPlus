@@ -4,7 +4,6 @@ local Setup=require("app.setup")
 local Settings=require("app.settings")
 local UI=require("app.ui_state")
 local FS=require("app.fs_windows")
-local Formats=require("app.rom_formats")
 local Gui={}; Gui.__index=Gui
 local white={238,241,247}; local muted={153,164,181}; local panel={31,37,49}; local accent={54,112,184}
 function Gui.new(platform,settings_path)
