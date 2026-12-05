@@ -43,9 +43,13 @@ function Gui:draw_setup()
  self:label(42,28,"LuaNESPlus",white); self:label(42,74,"First-time setup",muted)
  if self.stage=="language" then
   self:label(42,120,"Choose app language",white)
+  for i,heading in ipairs(i18n.get_onboarding_headings()) do
+   local col=math.floor((i-1)/5); local row=(i-1)%5
+   self:label(42+col*520,158+row*38,heading.text,muted)
+  end
   for i,lang in ipairs(i18n.languages) do
    local col=(i-1)%2; local row=math.floor((i-1)/2)
-   self:button(42+col*360,165+row*68,330,50,lang.native,function()
+   self:button(42+col*360,365+row*64,330,48,lang.native,function()
     local ok,err=self.setup:choose_language(lang.code)
     if ok then self.stage="games_directory" else self.status=tostring(err) end
    end)
@@ -103,15 +107,18 @@ function Gui:draw_settings()
   {"Audio quality: "..(self.prefs.audio_rate/1000).." kHz",function()
    self.prefs.audio_rate=self.prefs.audio_rate==44100 and 48000 or 44100; self:save()
   end},
-  {"Volume: "..math.floor(self.prefs.volume*100).."%  [click to increase]",function()
-   self.prefs.volume=self.prefs.volume>=1 and 0 or math.min(1,self.prefs.volume+0.1); self:save()
-  end},
-  {"Video: "..self.prefs.video_backend.." (non-SDL renderers pending)",function()
+    {"Video: "..self.prefs.video_backend.." (non-SDL renderers pending)",function()
    local a={"software","opengl","vulkan","d3d11","null"}; for i,v in ipairs(a) do if v==self.prefs.video_backend then self.prefs.video_backend=a[i%#a+1]; break end end; self:save()
   end},
  }
  for i,r in ipairs(rows) do self:button(42,198+(i-1)*58,690,46,r[1],r[2]) end
- self:label(42,510,"Audio, graphics and controller backends are configuration placeholders until their adapters land.",muted)
+ self:label(42,500,"Volume: "..math.floor(self.prefs.volume*100).."%",white)
+ self.p:rect(42,532,690,14,48,57,73)
+ self.p:rect(42,532,690*self.prefs.volume,14,54,132,214)
+ self.hits[#self.hits+1]={x=42,y=520,w=690,h=38,fn=function(e)
+  self.prefs.volume=math.max(0,math.min(1,(e.x-42)/690)); self:save()
+ end}
+ self:label(42,585,"Audio, graphics and controller backends are configuration placeholders until their adapters land.",muted)
 end
 function Gui:draw_controllers()
  self:tabs()
@@ -140,7 +147,7 @@ function Gui:handle(e)
  if e.type=="quit" then return false end
  if e.type=="click" then
   for i=#self.hits,1,-1 do local h=self.hits[i]
-   if e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then h.fn(); break end
+   if e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then h.fn(e); break end
   end
  elseif e.type=="key" and self.capture then
   self.prefs.bindings[self.capture]=e.name; self.capture=nil; self:save(); self.status="Mapping saved."
