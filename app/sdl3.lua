@@ -95,9 +95,11 @@ function M:poll()
  if e.type==0x100 then return {type="quit"} end
  if e.type==0x401 and e.button.down then return {type="click",x=e.button.x,y=e.button.y} end
  if e.type==0x300 and e.key.down then
-  local names={[13]="Return",[27]="Escape",[32]="Space"}
+  local names={[13]="Return",[27]="Escape",[32]="Space",[8]="Backspace",[9]="Tab",
+   [1073741906]="Up",[1073741905]="Down",[1073741904]="Left",[1073741903]="Right"}
   local key=e.key.key
-  local name=names[key] or (key>=97 and key<=122 and string.char(key-32)) or nil
+  local name=names[key] or (key>=97 and key<=122 and string.char(key-32))
+   or (key>=48 and key<=57 and string.char(key)) or nil
   if name then return {type="key",name=name} end
  end
  return {type="other"}
