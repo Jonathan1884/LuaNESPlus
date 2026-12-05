@@ -32,7 +32,7 @@ function M.load(path)
                 if pref == "audio_rate" then result.preferences.audio_rate = tonumber(value)
                 elseif pref == "volume" then result.preferences.volume = tonumber(value)
                 else result.preferences[pref] = decode(value) end
-            elseif key:sub(1, 6) == "bind_" then
+            elseif key:sub(1, 5) == "bind_" then
                 result.preferences.bindings[key:sub(7)] = decode(value)
             end
         end
