@@ -41,4 +41,26 @@ ok = pcall(function()
 end)
 assert(not ok, "zero-based custom palettes must be rejected")
 
+
+-- Golden samples lock down the existing RGB output while palette generation
+-- is optimized. Values are from the pre-optimization generators.
+local function rgb_eq(rgb, r, g, b, label)
+    assert(rgb[1] == r and rgb[2] == g and rgb[3] == b,
+        string.format("%s: expected (%d,%d,%d), got (%s,%s,%s)",
+            label, r, g, b, tostring(rgb[1]), tostring(rgb[2]), tostring(rgb[3])))
+end
+
+rgb_eq(defacto[1], 102, 102, 102, "defacto base color")
+rgb_eq(defacto[2], 0, 42, 136, "defacto blue")
+rgb_eq(defacto[65], 102, 81, 82, "defacto red emphasis")
+rgb_eq(defacto[193], 79, 95, 67, "defacto green emphasis")
+rgb_eq(defacto[449], 71, 71, 71, "defacto combined emphasis")
+
+rgb_eq(nestopia[1], 102, 102, 102, "Nestopia base color")
+rgb_eq(nestopia[2], 0, 42, 135, "Nestopia blue")
+rgb_eq(nestopia[17], 173, 173, 173, "Nestopia gray")
+rgb_eq(nestopia[65], 100, 94, 53, "Nestopia first emphasis group")
+rgb_eq(nestopia[129], 68, 102, 96, "Nestopia green emphasis group")
+rgb_eq(nestopia[449], 68, 68, 68, "Nestopia final emphasis group")
+
 print("Palette regression tests passed")
