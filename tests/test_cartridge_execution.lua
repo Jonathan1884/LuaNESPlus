@@ -12,13 +12,13 @@ local function eq(actual, expected, label)
         label, tostring(expected), tostring(actual)))
 end
 
-local function make_cartridge(prg_banks, chr_banks, trainer, patch_prg)
+local function make_cartridge(prg_banks, chr_banks, trainer, patch_prg, nes2)
     local bytes = {}
     local header = {
         0x4e, 0x45, 0x53, 0x1a,
         prg_banks, chr_banks,
         trainer and 0x04 or 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        nes2 and 0x08 or 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
     }
     for i = 1, 16 do bytes[i] = header[i] end
 
@@ -136,6 +136,8 @@ local ok = pcall(function() make_cartridge(3, 0, false) end)
 assert(not ok, "NROM must reject more than two PRG banks")
 ok = pcall(function() make_cartridge(1, 2, false) end)
 assert(not ok, "NROM must reject more than one CHR bank")
+ok = pcall(function() make_cartridge(1, 0, false, nil, true) end)
+assert(not ok, "NES 2.0 must not be misread as an iNES 1.0 header")
 
 local chr_cpu, chr_rom = make_cartridge(1, 1, false)
 eq(chr_rom.chr_ram, false, "CHR-ROM cartridge flag")
