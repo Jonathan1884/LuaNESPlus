@@ -1,5 +1,6 @@
 -- Separate per-game Properties window styled like the Settings workspace.
 local ffi=require("ffi")
+pcall(ffi.cdef,[[SDL_Texture *IMG_LoadTexture(SDL_Renderer*,const char*);]])
 local FS=require("app.fs_windows")
 local FileDialog=require("app.file_dialog")
 local Profiles=require("app.game_profiles")
@@ -16,7 +17,7 @@ end
 function M.new(platform,game,profile,on_save,on_close)
  local self=setmetatable({p=platform,game=game,profile=profile or Profiles.load(game),tab="Title",editing=false,
   title=(profile and profile.title_mode=="manual" and profile.title) or game.title or game.auto_title or "",
-  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil},M)
+  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil,pending_delete=nil},M)
  local win=platform.sdl.SDL_CreateWindow("Game Properties — "..tostring(game.title),760,620,0x20)
  if win==nil then return nil,"Could not create Game Properties window: "..tostring(platform.sdl.SDL_GetError()) end
  local renderer=platform.sdl.SDL_CreateRenderer(win,"software")
@@ -149,7 +150,7 @@ function M:choose_custom_banner()
  if not copied then self.status="Could not copy custom banner: "..tostring(copy_error); return end
  local previous=self.profile.custom_banner
  self.profile.banner="custom"; self.profile.custom_banner=target
- if previous and previous~=target and previous:match("^assets/banners/custom_[%x]+_[%x]+%.png$") then FS.delete_file(previous) end
+ if previous and previous~=target and previous:match("^assets/banners/custom_[%x]+_[%x]+%.png$") then self.pending_delete=previous end
  self.status="Custom banner copied to assets/banners."
 end
 function M:save()
@@ -159,6 +160,7 @@ function M:save()
  else self.profile.title=self.game.auto_title end
  local ok,err=Profiles.save(self.game,self.profile)
  if not ok then self.status="Could not save game properties: "..tostring(err); return end
+ if self.pending_delete and self.pending_delete~=self.profile.custom_banner then FS.delete_file(self.pending_delete) end
  Profiles.apply(self.game,self.profile)
  if self.on_save then self.on_save(self.game,self.profile) end
  self:close()
@@ -175,12 +177,14 @@ function M:handle(e)
   elseif inside(x,y,204,284,260,42) and self.tab=="Title" then
    self.profile.title_mode="manual"; self.editing=true
   elseif inside(x,y,204,344,510,44) and self.tab=="Title" and self.profile.title_mode=="manual" then self.editing=true
-  elseif self.tab=="Banner" and inside(x,y,204,105,160,34) then self.profile.banner="auto"; self.profile.custom_banner=nil
+  elseif self.tab=="Banner" and inside(x,y,204,105,160,34) then
+   if self.profile.custom_banner then self.pending_delete=self.profile.custom_banner end
+   self.profile.banner="auto"; self.profile.custom_banner=nil
   elseif self.tab=="Banner" and y>=150 and y<528 and x>=204 and x<714 then
    local col=math.floor((x-204)/170); local row=math.floor((y-150)/126)
    local index=row*3+col+1
    if PRESETS[index] then
-    if self.profile.custom_banner then FS.delete_file(self.profile.custom_banner); self.profile.custom_banner=nil end
+    if self.profile.custom_banner then self.pending_delete=self.profile.custom_banner; self.profile.custom_banner=nil end
     self.profile.banner=PRESETS[index]
    end
   elseif self.tab=="Banner" and inside(x,y,544,528,170,30) then self:choose_custom_banner()
