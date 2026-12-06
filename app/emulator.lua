@@ -2,6 +2,7 @@
 -- One call to step() advances one emulated frame and presents the PPU output.
 local ffi=require("ffi")
 local M={}
+local InputExpression=require("app.input_expression")
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
@@ -105,17 +106,31 @@ function M:set_key(name,down)
 end
 function M:update_input(gamepad)
  local pad=self.nes.pads
+ local values={}
+ for name,down in pairs(self.keys) do
+  local value=down and 1 or 0
+  values[name]=value
+  values["Key:"..name]=value
+ end
+ if gamepad then
+  for name,pressed in pairs(gamepad.buttons or {}) do
+   values["Gamepad:"..name]=pressed and 1 or 0
+  end
+  for name,axis in pairs(gamepad.axes or {}) do
+   local value=tonumber(axis) or 0
+   values["Axis:"..name.."+"]=math.max(0,value)
+   values["Axis:"..name.."-"]=math.max(0,-value)
+  end
+ end
  for name,button in pairs(BUTTONS) do
   local binding=self.prefs.bindings and self.prefs.bindings[name] or ""
-  local pressed=self.keys[binding] or false
-  if gamepad and gamepad.buttons then
-   if binding:sub(1,8)=="Gamepad:" then
-    pressed=gamepad.buttons[binding:sub(9)] or false
-   elseif self.prefs.input_backend~="keyboard_mouse" then
-    pressed=pressed or gamepad.buttons[GAMEPAD_DEFAULT[name]] or false
-   end
+  local value=InputExpression.evaluate(binding,values)
+  -- Preserve the original default gamepad mapping for untouched/simple keyboard bindings.
+  if gamepad and self.prefs.input_backend~="keyboard_mouse" and binding~="" and
+     not binding:find(":",1,true) and not binding:match("%s") then
+   if gamepad.buttons and gamepad.buttons[GAMEPAD_DEFAULT[name]] then value=1 end
   end
-  if pressed then pad:keydown(1,button) else pad:keyup(1,button) end
+  if value>0.5 then pad:keydown(1,button) else pad:keyup(1,button) end
  end
 end
 function M:step()
