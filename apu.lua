@@ -790,7 +790,7 @@ end
 function Triangle:reset()
   self._parent.reset(self)
   self.step = 7
-  self.status = "counting"
+  self.linear_counter_status = "counting"
   self.linear_counter_load = 0
   self.linear_counter_start = true
   self.linear_counter = 0
@@ -814,17 +814,17 @@ end
 
 function Triangle:poke_3(_addr, data)
   self._parent.poke_3(self, _addr, data)
-  self.status = "reload"
+  self.linear_counter_status = "reload"
 end
 
 function Triangle:clock_linear_counter()
-  if self.status == "counting" then
+  if self.linear_counter_status == "counting" then
     if self.linear_counter ~= 0 then
       self.linear_counter = self.linear_counter - 1
     end
   else
     if self.linear_counter_start then
-      self.status = "counting"
+      self.linear_counter_status = "counting"
     end
     self.linear_counter = self.linear_counter_load
   end

@@ -129,6 +129,16 @@ local fake_cpu = {
 local apu = APU:new({}, fake_cpu)
 apu.update = function() end
 
+-- Triangle's linear-counter sequencer state must not shadow the inherited
+-- status() method used by the $4015 register handler.
+local triangle_status_probe = Triangle:new({})
+triangle_status_probe:reset()
+eq(type(triangle_status_probe.status), "function", "triangle status method remains callable")
+eq(triangle_status_probe:status(), false, "triangle status starts inactive")
+triangle_status_probe.length_counter.count = 1
+eq(triangle_status_probe:status(), true, "triangle status reports a nonzero length counter")
+eq(triangle_status_probe.linear_counter_status, "counting", "triangle sequencer state has a separate field")
+
 -- $4015 reports live channel length counters and DMC bytes remaining; it
 -- must call the status methods rather than treating method references as true.
 eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0, "$4015 starts with all channels inactive")
