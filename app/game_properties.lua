@@ -119,6 +119,7 @@ function M:draw()
  elseif self.tab=="Region" then
   self:text("Emulation region",204,92,C.ink)
   self:text("Automatic uses the region detected from the ROM header/database.",204,126,C.muted)
+  self:text("Detected region: "..tostring(self.game.region or "Unknown"),204,150,C.muted)
   local options={"Auto","NTSC","PAL","Dendy"}
   for i,name in ipairs(options) do
    local y=178+(i-1)*66
