@@ -129,27 +129,29 @@ local function init_gl(self)
   P("MatrixMode","void(*)(unsigned int)"); P("LoadIdentity","void(*)(void)")
  end
  if self.glsl then
- local vs,fs=shader_source(self.backend)
- local function compile(kind,src)
-  local id=g.CreateShader(kind); local csrc=ffi.new("const char*[1]",src)
-  g.ShaderSource(id,1,csrc,nil); g.CompileShader(id)
-  local ok=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_COMPILE_STATUS,ok)
-  if ok[0]==0 then
-   local n=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_INFO_LOG_LENGTH,n)
-   local log=ffi.new("char[?]",math.max(1,n[0])); g.GetShaderInfoLog(id,n[0],nil,log)
-   error("GLSL compile failed: "..ffi.string(log))
+  local vs,fs=shader_source(self.backend)
+  local function compile(kind,src)
+   local id=g.CreateShader(kind); local csrc=ffi.new("const char*[1]",src)
+   g.ShaderSource(id,1,csrc,nil); g.CompileShader(id)
+   local ok=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_COMPILE_STATUS,ok)
+   if ok[0]==0 then
+    local n=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_INFO_LOG_LENGTH,n)
+    local log=ffi.new("char[?]",math.max(1,n[0])); g.GetShaderInfoLog(id,n[0],nil,log)
+    error("GLSL compile failed: "..ffi.string(log))
+   end
+   return id
   end
-  return id
+  local v=compile(C.GL_VERTEX_SHADER,vs); local f=compile(C.GL_FRAGMENT_SHADER,fs)
+  local program=g.CreateProgram(); g.AttachShader(program,v); g.AttachShader(program,f); g.LinkProgram(program)
+  local linked=ffi.new("int[1]"); g.GetProgramiv(program,C.GL_LINK_STATUS,linked)
+  if linked[0]==0 then
+   local n=ffi.new("int[1]"); g.GetProgramiv(program,C.GL_INFO_LOG_LENGTH,n)
+   local log=ffi.new("char[?]",math.max(1,n[0])); g.GetProgramInfoLog(program,n[0],nil,log)
+   error("GLSL link failed: "..ffi.string(log))
+  end
+  self.gl=g; self.gl_program=program; self.gl_uniform=g.GetUniformLocation(program,"uFrame")
+  g.UseProgram(program); g.Uniform1i(self.gl_uniform,0)
  end
- local v=compile(C.GL_VERTEX_SHADER,vs); local f=compile(C.GL_FRAGMENT_SHADER,fs)
- local program=g.CreateProgram(); g.AttachShader(program,v); g.AttachShader(program,f); g.LinkProgram(program)
- local linked=ffi.new("int[1]"); g.GetProgramiv(program,C.GL_LINK_STATUS,linked)
- if linked[0]==0 then
-  local n=ffi.new("int[1]"); g.GetProgramiv(program,C.GL_INFO_LOG_LENGTH,n)
-  local log=ffi.new("char[?]",math.max(1,n[0])); g.GetProgramInfoLog(program,n[0],nil,log)
-  error("GLSL link failed: "..ffi.string(log))
- end
- self.gl=g; self.gl_program=program; self.gl_uniform=g.GetUniformLocation(program,"uFrame")
  g.GenTextures(1,self.gl_texture); g.BindTexture(C.GL_TEXTURE_2D,self.gl_texture[0])
  g.TexParameteri(C.GL_TEXTURE_2D,C.GL_TEXTURE_MIN_FILTER,C.GL_NEAREST)
  g.TexParameteri(C.GL_TEXTURE_2D,C.GL_TEXTURE_MAG_FILTER,C.GL_NEAREST)
@@ -164,8 +166,6 @@ local function init_gl(self)
   g.BufferData(C.GL_ARRAY_BUFFER,ffi.sizeof(vertices),vertices,C.GL_STATIC_DRAW)
   g.EnableVertexAttribArray(0); g.VertexAttribPointer(0,2,C.GL_FLOAT,C.GL_FALSE,16,nil)
   g.EnableVertexAttribArray(1); g.VertexAttribPointer(1,2,C.GL_FLOAT,C.GL_FALSE,16,ffi.cast("void*",8))
- end
- g.UseProgram(program); g.Uniform1i(self.gl_uniform,0)
  end
 end
 function M.convert_indexed(pixels,width,height,palette)
