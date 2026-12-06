@@ -11,7 +11,7 @@ The pipeline builds a small native Windows GUI-subsystem launcher,
 LuaNESPlus.exe, linked to the 32-bit LuaJIT import library. The LuaJIT runtime,
 SDL3, SDL_ttf, Lua modules and assets remain separate files beside it. It is
 therefore a real native .exe entry point, but **not a self-contained single-file
-application** and not an installer. The GUI has a Dolphin-inspired library table and SDL gamepad discovery. Raw supported
+application** and not an installer. The GUI has a Dolphin-inspired library table, per-game Properties window, custom banner previews, and SDL gamepad discovery. Raw supported
 NTSC iNES cartridges can be launched from the library; the NES core advances and
 presents its PPU framebuffer through the selected game renderer. Audio output,
 archive-member launching and broader compatibility validation remain incomplete.
@@ -66,8 +66,7 @@ This compiles launcher.c against LuaJIT's headers and lua51.lib, producing
 vendor\win32\LuaNESPlus.exe. The launcher sets its working directory to its
 own folder, initializes LuaJIT, opens standard libraries, and runs
 standalone.lua. If assets/app.ico exists, the Windows resource compiler embeds
-it into the executable. The 256x256 PNG can be loaded by the app as an asset
-once its in-app artwork is wired up.
+it into the executable. The 256x256 PNG is used as an application asset.
 
 The launcher uses the x86 MSVC toolchain and statically links its own CRT
 with /MT. LuaJIT and SDL binaries may still have their own runtime dependency;
@@ -128,7 +127,7 @@ Required baseline:
 | lua51.dll | LuaJIT 2.1 runtime; keep this exact filename |
 | SDL3.dll | Window, renderer and event runtime |
 | SDL3_ttf.dll | Text/font rendering runtime |
-| SDL3_image.dll | PNG loading for the Credits banner |
+| SDL3_image.dll | PNG loading for Credits and per-game banners |
 
 Conditional, depending on the exact prebuilt packages:
 
@@ -137,18 +136,18 @@ Conditional, depending on the exact prebuilt packages:
 - Microsoft x86 VC runtime DLLs, if the binaries were not built/deployed with
   a static or app-local CRT.
 
-Do **not** add SDL2.dll, lua54.dll, x64 variants, or SDL_image/OpenAL unless
-a future implementation actually links them. The current shell loads SDL3
-and SDL_ttf only.
+Do **not** add SDL2.dll, lua54.dll, x64 variants, or OpenAL. SDL3_image is
+used to load the 200×200 PNG game banners and the Credits artwork.
 
 ## Validation checklist before publishing
 
 - Build LuaJIT and the native launcher from an x86-targeted tool prompt.
-- Confirm LuaNESPlus.exe, luajit.exe, lua51.dll, SDL3.dll, SDL3_ttf.dll, and
-  every transitive dependency are PE machine 14C (x86).
+- Confirm LuaNESPlus.exe, luajit.exe, lua51.dll, SDL3.dll, SDL3_ttf.dll,
+  SDL3_image.dll, and every transitive dependency are PE machine 14C (x86).
 - Run the package on a clean Windows machine without development tools.
 - Test first-run language selection, Unicode folder selection, AppData
-  persistence, scanning, keyboard remapping and clean shutdown.
+  persistence, scanning, per-game title/banner/region profiles, custom-banner
+  replacement and cleanup, expression-based controller mappings, and shutdown.
 - Test on 32-bit Windows and 64-bit Windows/WoW64 if both are release targets.
 - Do not call this a finished emulator release until a ROM can be launched and
   rendered through the SDL frontend.
@@ -174,11 +173,12 @@ wired to a decompressor.
 ## Input status
 
 The SDL3 Gamepad API enumerates connected gamepads and exposes standardized
-buttons and axes. SDL's platform drivers provide broad compatibility with
+buttons and axes. The controller mapping editor can combine digital and
+normalized analog inputs with NOT, AND, XOR, and OR expressions. SDL's platform drivers provide broad compatibility with
 supported Xbox, Switch Pro, USB and Bluetooth controllers. This is the active
 controller discovery path. The XInput and DirectInput dropdown entries are
 not yet independent native adapters and should not be interpreted as verified
-backend switching. Keyboard/mouse remains available. Do not advertise
+backend switching. Keyboard bindings remain available. Do not advertise
 independent XInput/DirectInput backend support until those adapters are added
 and tested on Windows.
 
