@@ -501,7 +501,6 @@ function MIXER:sample()
   --[
   local dac0 = self.pulse_0:sample() + self.pulse_1:sample()
   local dac0 = 95.88 / ((8128 / dac0) + 100)
-  -- TODO: DMC (For some reason it sounds really bad)
   local tnd_input =
       (self.triangle:sample() / 8227) +
       (self.noise:sample() / 12241) +
