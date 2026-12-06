@@ -15,7 +15,7 @@ The SDL3 application has a Dolphin-inspired library table, keyboard/gamepad
 input, and a separate game-output window. Right-clicking a library game opens
 per-game Properties for automatic/manual titles, preset or custom 200×200 PNG
 banners, and automatic/NTSC/PAL/Dendy timing. Right-clicking a controller
-binding opens a separate visual expression editor with live 0–1 input meters
+binding opens a separate visual expression editor with live 0–1 keyboard/mouse/gamepad meters
 and NOT/AND/XOR/OR operators. Selecting a raw supported cartridge
 and pressing Play (or double-clicking its library row) now constructs the NES
 core, resets the CPU/PPU/mapper, advances one emulated frame per frontend tick,
