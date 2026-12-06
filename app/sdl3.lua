@@ -87,8 +87,11 @@ function M.new()
   return nil,"Video backend initialization: "..tostring(video_err)
  end
  self.video=video
- local okpad,Gamepad=pcall(require,"app.gamepad_sdl")
- if okpad then local okgame,pad=pcall(Gamepad.new,sdl); if okgame then self.gamepads=pad end end
+ local okpad,Gamepads=pcall(require,"app.gamepad_manager")
+ if okpad then
+  local okgame,pad=pcall(Gamepads.new,sdl)
+  if okgame then self.gamepads=pad else self.gamepad_error=tostring(pad) end
+ else self.gamepad_error=tostring(Gamepads) end
  return self
 end
 function M:open_audio_stream(rate)
