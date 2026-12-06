@@ -171,6 +171,12 @@ function M:poll()
  local e=ffi.new("SDL_Event")
  if not self.sdl.SDL_PollEvent(e) then return nil end
  if e.type==0x100 then return {type="quit"} end
+ if e.type==0x210 then
+  local id=tonumber(e.window.windowID)
+  if self.video and self.video.game_window_id and id==self.video.game_window_id then return {type="game_window_closed"} end
+  if self.credits and id==self.credits.id then self:close_credits(); return {type="credits_closed"} end
+  if id==self.window_id then return {type="quit"} end
+ end
  local function key_name(key)
   local names={[13]="Return",[27]="Escape",[32]="Space",[8]="Backspace",[9]="Tab",
    [1073741906]="Up",[1073741905]="Down",[1073741904]="Left",[1073741903]="Right"}
@@ -181,9 +187,8 @@ function M:poll()
   local event_window=(e.type==0x400 and e.motion.windowID)
    or ((e.type==0x401 or e.type==0x402) and e.button.windowID)
    or ((e.type==0x300 or e.type==0x301) and e.key.windowID)
-   or (e.type==0x206 and e.window.windowID)
+   or (e.type==0x210 and e.window.windowID)
   if event_window and tonumber(event_window)==self.video.game_window_id then
-   if e.type==0x206 then return {type="game_window_closed"} end
    if (e.type==0x300 or e.type==0x301) then
     local name=key_name(e.key.key)
     if name then return {type=e.key.down and "key_down" or "key_up",name=name} end
@@ -191,7 +196,6 @@ function M:poll()
    return {type="other"}
   end
  end
- if e.type==0x206 and self.credits and tonumber(e.window.windowID)==self.credits.id then self:close_credits(); return {type="credits_closed"} end
  if self.credits and e.type==0x403 and tonumber(e.wheel.windowID)==self.credits.id then
   self.credits.scroll=math.max(0,math.min(math.max(0,self.credits.content_height-560),self.credits.scroll-e.wheel.y*42))
   self:draw_credits(); return {type="other"}
