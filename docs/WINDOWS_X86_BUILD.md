@@ -73,7 +73,7 @@ The launcher uses the x86 MSVC toolchain and statically links its own CRT
 with /MT. LuaJIT and SDL binaries may still have their own runtime dependency;
 inspect those separately.
 
-## Stage SDL3 and SDL_ttf
+## Stage SDL3, SDL_ttf and SDL_image
 
 Create vendor\win32 if it does not exist and copy in the **x86** runtime
 files from the matching SDL3 and SDL_ttf release packages:
@@ -87,6 +87,7 @@ builds into the same directory. The exact transitive set depends on how those
 releases were built; do not guess it from another package. Inspect the binaries with:
 
     dumpbin /dependents vendor\win32\SDL3_ttf.dll
+    dumpbin /dependents vendor\win32\SDL3_image.dll
     dumpbin /dependents vendor\win32\SDL3.dll
 
 Typical optional dependencies in dynamically linked SDL_ttf/SDL_image builds
