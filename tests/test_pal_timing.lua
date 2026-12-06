@@ -31,6 +31,10 @@ assert(math.abs(CPU.PPU_DOTS_PER_CPU_CYCLE - 3.2) < 0.000001,
 assert(PPU.RP2C02_CC == 5, "PAL PPU master-clock divider")
 assert(math.abs(PPU.FRAME_RATE_HZ - 50.0069789) < 0.00001,
     "PAL frame rate is derived from 312 scanlines and the exact crystal")
+assert(PPU.FRAME_DOTS_AVERAGE == 106392,
+    "PAL frame has no alternating short dot")
+assert(math.abs(PPU.CPU_CYCLES_PER_SCANLINE - 106.5625) < 0.000001,
+    "PAL scanline duration retains its fractional CPU-cycle value")
 assert(APU.MASTER_CLOCK_NUMERATOR == 425627400 and
     APU.MASTER_CLOCK_DENOMINATOR == 16, "PAL APU rational master-clock scale")
 assert(PPU.RP2C02_VINT == 70, "PAL vblank scanline count")
@@ -93,6 +97,10 @@ assert(math.abs(CPU.PPU_CLOCK_HZ - (236250000 / 44)) < 0.000001,
     "NTSC PPU dot clock frequency")
 assert(math.abs(PPU.FRAME_RATE_HZ - 60.0988139) < 0.00001,
     "NTSC frame rate accounts for the alternating skipped dot")
+assert(PPU.FRAME_DOTS_AVERAGE == 89341.5,
+    "NTSC average frame contains the half-dot odd-frame adjustment")
+assert(math.abs(PPU.CPU_CYCLES_PER_SCANLINE - (341 * 4 / 12)) < 0.000001,
+    "NTSC scanline duration retains its fractional CPU-cycle value")
 assert(APU.MASTER_CLOCK_NUMERATOR == 236250000 and
     APU.MASTER_CLOCK_DENOMINATOR == 11,
     "NTSC APU uses the master-clock denominator, not the CPU divider")
