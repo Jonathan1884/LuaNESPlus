@@ -285,25 +285,19 @@ function APU:clock_frame_irq(target)
 end
 
 function APU:flush_sound()
-  if #self.buffer < self.settings_rate / 60 then
-    local target = self.cpu:current_clock() * self.fixed_clock
-    self:proceed(target)
-    if #self.buffer < self.settings_rate / 60 then
-      if self.frame_counter < target then
-        self:clock_frame_counter()
-      end
-      while #self.buffer < self.settings_rate / 60 do
-        self.buffer[#(self.buffer) + 1] = self.mixer:sample()
-      end
-    end
-  end
-  self.output = self.buffer --  concat({}, self.buffer)
-  self.buffer = {}          --.clear
-  --table.clear(self.buffer)
+  -- Generate samples only for elapsed emulated time. Padding each frame to
+  -- settings_rate / 60 silently changes the audio clock on NTSC (60.0988 Hz)
+  -- and PAL (50 Hz), causing pitch drift and discontinuities at frame edges.
+  local target = self.cpu:current_clock() * self.fixed_clock
+  self:proceed(target)
+  self.output = self.buffer
+  self.buffer = {}
 end
 
 function APU:proceed(target)
-  while self.rate_counter < target and #self.buffer < self.settings_rate / 60 do
+  -- Do not cap a frame's sample buffer at a nominal 60 Hz count. The rational
+  -- sample clock already determines exactly how many samples elapsed.
+  while self.rate_counter < target do
     self.buffer[#(self.buffer) + 1] = self.mixer:sample()
     if self.frame_counter <= self.rate_counter then
       self:clock_frame_counter()
