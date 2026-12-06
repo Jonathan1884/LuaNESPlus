@@ -284,8 +284,9 @@ function Gui:draw_settings()
   self.slider={x=250,y=292,w=620}
  elseif self.settings_page=="Graphics" then
   local names={software="Software",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3",opengl_46="OpenGL 4.6"}
-  local choices={"software","opengl_21","opengl_33","opengl_46"}
-  self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(v)
+  local choices={{label="Software",value="software"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"},{label="OpenGL 4.6",value="opengl_46"}}
+  self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(item)
+   local v=item.value
    if v=="opengl_21" then self.video_warning=true; return end
    self:apply_video_backend(v,names)
   end)
