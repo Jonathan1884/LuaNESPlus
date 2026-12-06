@@ -300,6 +300,7 @@ function Gui:draw_controllers()
 end
 function Gui:launch_game(game)
  if not game or type(game.path)~="string" then self.status="No valid cartridge selected."; return end
+ if game.member then self.status="This archive entry must be extracted before it can be launched."; return end
  self:stop_game(false)
  local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs)
  if not ok then
@@ -324,7 +325,8 @@ function Gui:update()
  local gamepad=(self.p.gamepads and self.prefs.input_backend~="keyboard_mouse") and self.p.gamepads:poll() or nil
  local ok,err=pcall(function()
   self.core:update_input(gamepad)
-  self.core:step()
+  local stepped,step_error=self.core:step()
+  if not stepped then error(step_error or "Frame execution failed") end
  end)
  if not ok then
   self:stop_game(false)
