@@ -71,4 +71,25 @@ apu.frame_irq_repeat = 0
 apu:poke_4017(0x4017, 0)
 eq(irq_calls, 1, "$4017 services a due frame IRQ")
 
+-- Reset must clear the actual sample-phase accumulator (rate_counter), not
+-- the misspelled unused cycles_ratecounter field, and discard stale output.
+apu.rate_counter = 12345
+apu.output = { 0.25, 0.5 }
+apu.buffer = { 0.75 }
+apu:reset(false)
+eq(apu.rate_counter, 0, "APU reset clears sample phase")
+eq(#apu.output, 0, "APU reset clears queued output")
+eq(#apu.buffer, 0, "APU reset clears buffered samples")
+
+-- Changing the DMC rate must first bring the APU up to the current write
+-- timestamp, so old elapsed time is processed with the old period.
+local dmc_update_calls = 0
+local timed_dmc = DMC:new({}, {
+    update = function()
+        dmc_update_calls = dmc_update_calls + 1
+    end
+})
+timed_dmc:poke_0(0x4010, 0x0f)
+eq(dmc_update_calls, 1, "DMC rate register synchronizes APU")
+
 print("APU core regression tests passed")
