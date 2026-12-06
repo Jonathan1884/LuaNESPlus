@@ -40,7 +40,7 @@ function Gui:label(x,y,s,c,dir,maxw)
   return
  end
  local yy=y
- for paragraph in (s.."\\n"):gmatch("(.-)\\n") do
+ for paragraph in (s.."\n"):gmatch("(.-)\n") do
   local line=""
   for word in paragraph:gmatch("%S+") do
    local candidate=line=="" and word or (line.." "..word)
