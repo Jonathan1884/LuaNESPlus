@@ -563,6 +563,7 @@ function Gui:open_game_properties(game)
  local profile={}; for key,value in pairs(source) do profile[key]=value end
  local window,err=GameProperties.new(self.p,game,profile,function(updated)
   self.selected=updated
+  table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
   self.status="Saved properties for "..updated.title.."."
  end,function() self.game_properties=nil end)
  if not window then self.status=tostring(err); return end
