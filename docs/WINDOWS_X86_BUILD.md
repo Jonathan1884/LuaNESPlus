@@ -166,15 +166,20 @@ and debuggable.
 The library calculates CRC32 from the ROM contents and looks up canonical names
 in a user-supplied `assets/dat/nes-roms.dat` file. The format is documented in
 `assets/dat/README.md`. Without a matching DAT record, the UI falls back to the
-filename. NES region is read from iNES/NES 2.0 header timing fields where
-available. Archive-member inspection and archive ROM metadata are not yet
+filename without its extension. Per-game title, banner and region overrides are
+saved under `%APPDATA%\\LuaNESPlus\\games`. Custom 200×200 PNG banners are
+copied into `assets/banners`, so the portable install directory must be writable
+by the current user. NES 2.0 NTSC, PAL and Dendy timing metadata is recognized;
+manual per-game overrides take priority. Archive-member inspection and archive ROM metadata are not yet
 wired to a decompressor.
 
 ## Input status
 
 The SDL3 Gamepad API enumerates connected gamepads and exposes standardized
-buttons and axes. The controller mapping editor can combine digital and
-normalized analog inputs with NOT, AND, XOR, and OR expressions. SDL's platform drivers provide broad compatibility with
+buttons and axes. Right-click a controller binding to open the separate manual
+mapping editor. It shows live normalized 0–1 values for keyboard/gamepad buttons
+and analog axes, and supports NOT, AND, XOR and OR expressions. The expressions
+are evaluated by the emulator on each input update. SDL's platform drivers provide broad compatibility with
 supported Xbox, Switch Pro, USB and Bluetooth controllers. This is the active
 controller discovery path. The XInput and DirectInput dropdown entries are
 not yet independent native adapters and should not be interpreted as verified
