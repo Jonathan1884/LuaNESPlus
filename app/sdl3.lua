@@ -170,10 +170,23 @@ function M:poll()
  local e=ffi.new("SDL_Event")
  if not self.sdl.SDL_PollEvent(e) then return nil end
  if e.type==0x100 then return {type="quit"} end
+ local function key_name(key)
+  local names={[13]="Return",[27]="Escape",[32]="Space",[8]="Backspace",[9]="Tab",
+   [1073741906]="Up",[1073741905]="Down",[1073741904]="Left",[1073741903]="Right"}
+  return names[key] or (key>=97 and key<=122 and string.char(key-32))
+   or (key>=48 and key<=57 and string.char(key)) or nil
+ end
  if self.video and self.video.game_window_id then
-  local event_window=(e.type==0x400 and e.motion.windowID) or ((e.type==0x401 or e.type==0x402) and e.button.windowID) or (e.type==0x300 and e.key.windowID) or (e.type==0x206 and e.window.windowID)
+  local event_window=(e.type==0x400 and e.motion.windowID)
+   or ((e.type==0x401 or e.type==0x402) and e.button.windowID)
+   or ((e.type==0x300 or e.type==0x301) and e.key.windowID)
+   or (e.type==0x206 and e.window.windowID)
   if event_window and tonumber(event_window)==self.video.game_window_id then
    if e.type==0x206 then return {type="game_window_closed"} end
+   if (e.type==0x300 or e.type==0x301) then
+    local name=key_name(e.key.key)
+    if name then return {type=e.key.down and "key_down" or "key_up",name=name} end
+   end
    return {type="other"}
   end
  end
@@ -202,13 +215,9 @@ function M:poll()
   return {type=e.button.button==3 and "mouse_right" or "mouse_down",x=x,y=y,clicks=e.button.clicks}
  end
  if e.type==0x402 then local x,y=self:to_ui(e.button.x,e.button.y); return {type="mouse_up",x=x,y=y} end
- if e.type==0x300 and e.key.down then
-  local names={[13]="Return",[27]="Escape",[32]="Space",[8]="Backspace",[9]="Tab",
-   [1073741906]="Up",[1073741905]="Down",[1073741904]="Left",[1073741903]="Right"}
-  local key=e.key.key
-  local name=names[key] or (key>=97 and key<=122 and string.char(key-32))
-   or (key>=48 and key<=57 and string.char(key)) or nil
-  if name then return {type="key",name=name} end
+ if e.type==0x300 or e.type==0x301 then
+  local name=key_name(e.key.key)
+  if name then return {type=e.key.down and "key_down" or "key_up",name=name} end
  end
  return {type="other"}
 end
