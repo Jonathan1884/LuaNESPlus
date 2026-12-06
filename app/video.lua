@@ -58,6 +58,11 @@ local function lut_for(palette)
  end
  return lut
 end
+local function palette_signature(palette)
+ local t={}
+ for i=1,#palette do local p=palette[i]; if type(p)~="table" then return nil end; t[#t+1]=clamp(p[1])..","..clamp(p[2])..","..clamp(p[3]) end
+ return table.concat(t,";")
+end
 local function valid(pixels,w,h)
  if type(w)~="number" or type(h)~="number" or w<1 or h<1 or w>4096 or h>4096
   or w~=math.floor(w) or h~=math.floor(h) then return nil,"Invalid framebuffer dimensions" end
@@ -158,6 +163,14 @@ local function init_gl(self)
  end
  g.UseProgram(program); g.Uniform1i(self.gl_uniform,0)
 end
+function M.convert_indexed(pixels,width,height,palette)
+ local count,why=valid(pixels,width,height); if not count then return nil,why end
+ local lut,err=lut_for(palette); if not lut then return nil,err end
+ local src=ffi.new("uint8_t[?]",count); local dst=ffi.new("uint8_t[?]",count*4)
+ ffi.copy(src,pixels,count)
+ for i=0,count-1 do local a=tonumber(src[i])*4; local b=i*4; dst[b]=lut[a]; dst[b+1]=lut[a+1]; dst[b+2]=lut[a+2]; dst[b+3]=255 end
+ return ffi.string(dst,count*4)
+end
 function M.new(platform,options)
  options=options or {}
  local backend=options.backend or "software"
@@ -167,7 +180,7 @@ function M.new(platform,options)
  local self=setmetatable({platform=platform,backend=backend,frame_texture=nil,frame_w=0,frame_h=0,
   palette_lut=ffi.new("uint8_t[1024]"),source_buffer=nil,rgba_buffer=nil,pixel_capacity=0,
   game_window=nil,game_window_id=nil,gl_context=nil,gl_texture=ffi.new("unsigned int[1]"),
-  gl_vao=ffi.new("unsigned int[1]"),gl_vbo=ffi.new("unsigned int[1]")},{__index=M})
+  gl_vao=ffi.new("unsigned int[1]"),gl_vbo=ffi.new("unsigned int[1]"),palette_key=nil},{__index=M})
  local s=platform.sdl
  if backend=="software" then
   local w=s.SDL_CreateWindow("LuaNESPlus — Game",768,720,C.SDL_WINDOW_RESIZABLE)
@@ -196,8 +209,12 @@ function M.new(platform,options)
 end
 function M:upload_indexed(pixels,width,height,palette)
  local count,why=valid(pixels,width,height); if not count then return nil,why end
- local lut,err=lut_for(palette); if not lut then return nil,err end
- ffi.copy(self.palette_lut,lut,1024)
+ local key=type(palette)=="table" and palette_signature(palette) or nil
+ if not key or #palette<1 or #palette>256 then return nil,"Palette must contain 1 to 256 RGB entries" end
+ if key~=self.palette_key then
+  local lut,err=lut_for(palette); if not lut then return nil,err end
+  ffi.copy(self.palette_lut,lut,1024); self.palette_key=key
+ end
  if self.pixel_capacity<count then
   self.source_buffer=ffi.new("uint8_t[?]",count); self.rgba_buffer=ffi.new("uint8_t[?]",count*4)
   self.pixel_capacity=count
