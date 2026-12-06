@@ -16,6 +16,36 @@ local function make_ppu(fields)
     return setmetatable(fields, PPU._mt)
 end
 
+-- PPU power-up suppresses writes to the four registers whose latches
+-- are not active until the first pre-render interval.
+eq(PPU.POWERUP_IGNORE_CPU_CYCLES, 29658, "NTSC PPU power-up write interval")
+local startup_clock = { clk_total = 0, clk = 0 }
+local startup_ppu = make_ppu({
+    cpu = startup_clock,
+    powerup_ignore_until = 100,
+    update = function() end,
+    drive_io_latch = function(self, value) self.io_latch = value end,
+    io_latch = 0,
+    need_nmi = false,
+    scroll_latch = 0,
+    vram_addr_inc = 1,
+    sp_base = 0,
+    bg_pattern_base = 0,
+    sp_height = 8,
+    pattern_end = 0x0ff0,
+    bg_pattern_base_15 = 0
+})
+startup_ppu:poke_2000(nil, 0x04)
+eq(startup_ppu.io_latch, 0x04, "ignored PPUCTRL write still drives I/O bus")
+eq(startup_ppu.vram_addr_inc, 1, "PPUCTRL register write ignored during power-up")
+startup_clock.clk = 100
+startup_ppu:poke_2000(nil, 0x04)
+eq(startup_ppu.vram_addr_inc, 32, "PPUCTRL accepts writes after power-up interval")
+
+PPU.configure_timing("PAL")
+eq(PPU.POWERUP_IGNORE_CPU_CYCLES, 33132, "PAL PPU power-up write interval")
+PPU.configure_timing("NTSC")
+
 -- OAMDATA reads must return the value placed on the PPU I/O latch.
 local oam = make_ppu({
     any_show = false,
