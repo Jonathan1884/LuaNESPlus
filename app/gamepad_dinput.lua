@@ -2,6 +2,7 @@
 -- Uses SDL's low-level joystick API (not SDL's standardized Gamepad mapping), so
 -- legacy Windows joystick devices retain their raw button/axis/POV layout.
 local ffi=require("ffi")
+local bit=require("bit")
 local M={}; M.__index=M
 local declared=false
 local function declare()
