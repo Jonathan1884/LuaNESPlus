@@ -9,6 +9,8 @@ local FileDialog=require("app.file_dialog")
 local Formats=require("app.rom_formats")
 local Metadata=require("app.rom_metadata")
 local Emulator=require("app.emulator")
+local Profiles=require("app.game_profiles")
+local GameProperties=require("app.game_properties")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
@@ -87,7 +89,9 @@ function Gui:line_count(s,maxw)
  return math.max(1,count)
 end
 function Gui:hit(x,y,w,h,fn)
- self.hits[#self.hits+1]={x=x,y=y,w=w,h=h,fn=fn}
+ local item={x=x,y=y,w=w,h=h,fn=fn}
+ self.hits[#self.hits+1]=item
+ return item
 end
 function Gui:button(x,y,w,h,s,fn,active,quiet)
  if self.p.text_width then w=math.max(w,math.min(self.p:text_width(tostring(s))+24,1120-x-12)) end
@@ -163,16 +167,17 @@ function Gui:scan()
  local db=Metadata.load_dat("assets/dat/nes-roms.dat")
  for _,entry in ipairs(results) do
   local fallback=entry.member or entry.path:match("([^/\\]+)$") or entry.path
+  local auto_title=fallback:gsub("%.[^%.]+$","")
   local meta=Metadata.read(entry.path,FS.read_file)
+  local game
   if meta then
-   meta=Metadata.resolve(meta,db,fallback)
-   self.games[#self.games+1]={
-    title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,
-    region=meta.region,crc32=meta.crc32,format=meta.format
-   }
+   meta=Metadata.resolve(meta,db,auto_title)
+   game={title=meta.title,auto_title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,
+    region=meta.region,crc32=meta.crc32,format=meta.format}
   else
-   self.games[#self.games+1]={title=fallback,path=entry.path,kind=entry.kind,region="Unknown"}
+   game={title=auto_title,auto_title=auto_title,path=entry.path,member=entry.member,kind=entry.kind,region="Unknown"}
   end
+  self.games[#self.games+1]=Profiles.apply(game,Profiles.load(game))
  end
  table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
  self.status=#self.games.." game(s) found."
@@ -246,12 +251,13 @@ function Gui:draw_games()
   local bg=(i%2==0) and C.row or C.white
   self.p:rect(12,y,1096,rowh-1,bg[1],bg[2],bg[3])
   self:label(26,y+8,"NES",C.muted)
-  self.p:rect(126,y+3,100,27,220,222,226)
+  if not self.p:draw_image(g.banner_path or "assets/banners/nes.png",126,y+3,100,27) then self.p:rect(126,y+3,100,27,220,222,226) end
   self:label(238,y+8,g.title,C.ink)
   self:label(650,y+8,g.region or "Unknown",C.muted)
   self:label(790,y+8,g.format or "ROM",C.muted)
   self:label(920,y+8,g.crc32 or "—",C.muted)
-  self:hit(12,y,1096,rowh,function(e) self.selected=g; if e and (e.clicks or 0)>=2 then self:launch_game(g) else self.status="Selected: "..g.title end end)
+  local game_hit=self:hit(12,y,1096,rowh,function(e) self.selected=g; if e and (e.clicks or 0)>=2 then self:launch_game(g) else self.status="Selected: "..g.title end end)
+  game_hit.game=g
  end
  self.p:line(0,674,1120,0,C.line)
  self:label(16,688,#self.games.." game(s) in your collection",C.muted)
@@ -397,48 +403,32 @@ function Gui:open_rom()
  self.open_rom_pending=true
  local ok,path,dialog_error=pcall(FileDialog.choose,self.setup.games_directory)
  self.open_rom_pending=false
- if not ok then
-  self.status="Could not open ROM picker: "..tostring(path)
-  return
- end
+ if not ok then self.status="Could not open ROM picker: "..tostring(path); return end
  if not path then
   if dialog_error~="cancelled" then self.status=tostring(dialog_error or "File selection failed.") end
   return
  end
- if not Formats.is_rom(path) then
-  self.status="Please select a supported NES cartridge image (.nes, .fds, .nez, .unf or .unif)."
-  return
- end
+ if not Formats.is_rom(path) then self.status="Please select a supported NES cartridge image (.nes, .fds, .nez, .unf or .unif)."; return end
  local meta,read_error=Metadata.read(path,FS.read_file)
- if not meta then
-  self.status="Could not read ROM: "..tostring(read_error)
-  return
- end
- local fallback=path:gsub("[/\\\\]+","/"):match("([^/]+)$") or path
- meta=Metadata.resolve(meta,Metadata.load_dat("assets/dat/nes-roms.dat"),fallback)
- local game={
-  title=meta.title,path=path,kind="rom",region=meta.region,
-  crc32=meta.crc32,format=meta.format
- }
+ if not meta then self.status="Could not read ROM: "..tostring(read_error); return end
+ local fallback=path:gsub("[/\\]+","/"):match("([^/]+)$") or path
+ local auto_title=fallback:gsub("%.[^%.]+$","")
+ meta=Metadata.resolve(meta,Metadata.load_dat("assets/dat/nes-roms.dat"),auto_title)
+ local game={title=meta.title,auto_title=meta.title,path=path,kind="rom",region=meta.region,crc32=meta.crc32,format=meta.format}
+ game=Profiles.apply(game,Profiles.load(game))
  local found=false
  for i,entry in ipairs(self.games) do
-  if entry.path==path and not entry.member then
-   self.games[i]=game
-   found=true
-   break
-  end
+  if entry.path==path and not entry.member then self.games[i]=game; found=true; break end
  end
  if not found then self.games[#self.games+1]=game end
  table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
- self.selected=game
- self.page="Games"
- self:launch_game(game)
+ self.selected=game; self.page="Games"; self:launch_game(game)
 end
 function Gui:launch_game(game)
  if not game or type(game.path)~="string" then self.status="No valid cartridge selected."; return end
  if game.member then self.status="This archive entry must be extracted before it can be launched."; return end
  self:stop_game(false)
- local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs)
+ local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs,game.region_override)
  if not ok then
   self.core=nil
   self.status="Could not start "..tostring(game.title)..": "..tostring(core_or_error)
@@ -558,6 +548,16 @@ function Gui:draw_jit_cache_warning()
   self.status="JIT cache size set to "..value..". It is applied the next time a cartridge starts."
  end,true)
 end
+function Gui:open_game_properties(game)
+ if self.game_properties then self.game_properties:close() end
+ local profile=game.profile or Profiles.load(game)
+ local window,err=GameProperties.new(self.p,game,profile,function(updated)
+  self.selected=updated
+  self.status="Saved properties for "..updated.title.."."
+ end,function() self.game_properties=nil end)
+ if not window then self.status=tostring(err); return end
+ self.game_properties=window
+end
 function Gui:draw()
  self.hits={}; self.slider=nil
  self.p:begin()
@@ -570,9 +570,23 @@ function Gui:draw()
  self:draw_software_warning()
  self:draw_jit_cache_warning()
  self.p:present()
+ if self.game_properties then self.game_properties:draw() end
 end
 function Gui:handle(e)
  if e.type=="quit" then return false end
+ if e.type=="game_properties_closed" then
+  if self.game_properties then self.game_properties:close() end
+  self.game_properties=nil
+  return true
+ end
+ if e.type=="game_properties_mouse_down" or e.type=="game_properties_key_down" or e.type=="game_properties_text_input" or e.type=="game_properties_wheel" then
+  if self.game_properties then
+   local kind=e.type:gsub("^game_properties_","")
+   local mapped={mouse_down="mouse_down",key_down="key_down",text_input="text_input",wheel="mouse_wheel"}
+   self.game_properties:handle({type=mapped[kind] or kind,x=e.x,y=e.y,name=e.name,text=e.text})
+  end
+  return true
+ end
  if e.type=="mouse_down" then
   self.mouse_down=true
   for i=#self.hits,1,-1 do
@@ -592,7 +606,9 @@ function Gui:handle(e)
  elseif e.type=="mouse_right" then
   for i=#self.hits,1,-1 do
    local h=self.hits[i]
-   if h.binding and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+   if h.game and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+    self.selected=h.game; self:open_game_properties(h.game); break
+   elseif h.binding and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
     self.input_editor={binding=h.binding,operator="OR"}; break
    end
   end
