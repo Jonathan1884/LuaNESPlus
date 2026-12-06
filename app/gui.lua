@@ -375,6 +375,7 @@ function Gui:launch_game(game)
  self.core=core_or_error
  self.running_game=game
  self.status="Running: "..tostring(game.title)
+ if self.core.audio_error then self.status=self.status.." (audio unavailable: "..tostring(self.core.audio_error)..")" end
 end
 function Gui:stop_game(update_status)
  if self.core then
