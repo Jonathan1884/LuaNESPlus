@@ -68,6 +68,11 @@ own folder, initializes LuaJIT, opens standard libraries, and runs
 standalone.lua. If assets/app.ico exists, the Windows resource compiler embeds
 it into the executable. The 256x256 PNG is used as an application asset.
 
+The build script also compiles `build/windows-x86/input_backend.c` into
+`vendor\\win32\\LuaNESPlusInput.dll` using the Windows SDK DirectInput 8
+headers and `dinput8.lib` / `dxguid.lib`. This is the native DirectInput
+adapter used by the DirectInput backend; keep this helper DLL beside the app.
+
 The launcher uses the x86 MSVC toolchain and statically links its own CRT
 with /MT. LuaJIT and SDL binaries may still have their own runtime dependency;
 inspect those separately.
@@ -128,6 +133,7 @@ Required baseline:
 | SDL3.dll | Window, renderer and event runtime |
 | SDL3_ttf.dll | Text/font rendering runtime |
 | SDL3_image.dll | PNG loading for Credits and per-game banners |
+| LuaNESPlusInput.dll | Native DirectInput 8 adapter built by build-launcher.bat |
 
 Conditional, depending on the exact prebuilt packages:
 
@@ -175,17 +181,24 @@ wired to a decompressor.
 
 ## Input status
 
-The SDL3 Gamepad API enumerates connected gamepads and exposes standardized
-buttons and axes. Right-click a controller binding to open the separate manual
-mapping editor. It shows live normalized 0–1 values for keyboard/mouse/gamepad inputs
-and analog axes, and supports NOT, AND, XOR and OR expressions. The expressions
-are evaluated by the emulator on each input update. SDL's platform drivers provide broad compatibility with
-supported Xbox, Switch Pro, USB and Bluetooth controllers. This is the active
-controller discovery path. The XInput and DirectInput dropdown entries are
-not yet independent native adapters and should not be interpreted as verified
-backend switching. Keyboard bindings remain available. Do not advertise
-independent XInput/DirectInput backend support until those adapters are added
-and tested on Windows.
+The controller selector routes input to exactly one selected backend:
+- SDL Gamepad uses SDL's standardized Gamepad API.
+- XInput calls the Windows XInput API directly, with XInput 1.4/1.3/9.1.0
+  runtime fallback.
+- DirectInput uses the native DirectInput 8 COM helper in
+  `LuaNESPlusInput.dll`, compiled by `build-launcher.bat`.
+- Keyboard + Mouse disables controller polling.
+
+The separate expression editor exposes live normalized axis and trigger values.
+On the Controller page, click a NES binding and then press a button or move a
+stick / trigger. Analog capture selects the first axis direction to cross
+strictly above 0.90 (or below -0.90); a 0.89 value does not qualify. The saved
+axis remains analog during emulation and can be combined with other inputs
+using NOT, AND, XOR and OR. Some DirectInput controllers expose both triggers
+on one shared axis; map its positive and negative directions separately.
+XInput exposes its two triggers independently. Run `luajit tests/test_input_capture.lua` for
+threshold regression coverage. These Windows-native adapters and the GUI still
+require a Windows x86 build and hardware smoke test.
 
 
 ## Graphics backend status

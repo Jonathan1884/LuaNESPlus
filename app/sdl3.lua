@@ -87,8 +87,11 @@ function M.new()
   return nil,"Video backend initialization: "..tostring(video_err)
  end
  self.video=video
- local okpad,Gamepad=pcall(require,"app.gamepad_sdl")
- if okpad then local okgame,pad=pcall(Gamepad.new,sdl); if okgame then self.gamepads=pad end end
+ local okpad,Gamepads=pcall(require,"app.gamepad_manager")
+ if okpad then
+  local okgame,pad=pcall(Gamepads.new,sdl,win)
+  if okgame then self.gamepads=pad else self.gamepad_error=tostring(pad) end
+ else self.gamepad_error=tostring(Gamepads) end
  return self
 end
 function M:open_audio_stream(rate)
@@ -300,7 +303,9 @@ function M:poll()
   local event_window=e.type==0x400 and e.motion.windowID or (e.type==0x300 and e.key.windowID or e.button.windowID)
   if tonumber(event_window)~=self.window_id then return {type="other"} end
  end
- if (e.type==0x653 or e.type==0x654) and self.gamepads then self.gamepads:refresh(); return {type="gamepad_changed"} end
+ if (e.type==0x605 or e.type==0x606 or e.type==0x653 or e.type==0x654) and self.gamepads then
+  self.gamepads:refresh(); return {type="gamepad_changed"}
+ end
  if e.type==0x403 then
   if tonumber(e.wheel.windowID)==self.window_id then return {type="mouse_wheel",y=e.wheel.y} end
   return {type="other"}

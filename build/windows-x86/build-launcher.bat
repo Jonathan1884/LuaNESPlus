@@ -22,6 +22,11 @@ if not exist "%LUAJIT_SRC%\src\lua51.lib" (
 )
 set "REPO=%~dp0..\.."
 cd /d "%REPO%"
+cl /nologo /O2 /MT /LD build\windows-x86\input_backend.c /link build\windows-x86\input_backend.def /MACHINE:X86 dinput8.lib dxguid.lib /OUT:vendor\win32\LuaNESPlusInput.dll
+if errorlevel 1 (
+  echo ERROR: DirectInput helper compilation failed. Install the Windows SDK DirectInput headers and libraries.
+  exit /b 1
+)
 set "RES="
 if exist assets\app.ico (
   rc /nologo /fo "%TEMP%\LuaNESPlus-x86.res" build\windows-x86\launcher.rc
