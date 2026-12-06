@@ -157,16 +157,25 @@ function CPU:fetch(addr)
     if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    return self._fetch[addr](addr)
+    -- Unmapped/open-bus reads retain the last value on the 2A03 data bus.
+    -- Every real read updates the internal bus latch, including opcode,
+    -- operand, dummy and DMA reads.
+    local value = self._fetch[addr](addr)
+    if value ~= nil then
+        self.data = band(value, 0xff)
+    end
+    return self.data
 end
 
 function CPU:store(addr, value)
     if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    -- The 2A03 exposes an 8-bit data bus. Keep mapper/device callbacks
-    -- from receiving values wider than one byte, even for external callers.
-    return self._store[addr](addr, band(value, 0xff))
+    -- The CPU's write cycle drives all eight data-bus bits.
+    value = band(value, 0xff)
+    self.data = value
+    -- Keep mapper/device callbacks from receiving values wider than a byte.
+    return self._store[addr](addr, value)
 end
 
 -- Read 16 bits (word) from addr
@@ -420,13 +429,26 @@ end
 
 ------ branch helper ------
 function CPU:branch_true()
-    local tmp = self._pc + 1
-    local rel = self:fetch(self._pc)
-    self._pc = band(tmp + (rel < 128 and rel or bor(rel, 0xff00)), 0xffff)
-    self.clk = self.clk + (nthBitIsSetInt(tmp, 8) == nthBitIsSetInt(self._pc, 8) and CLK[3] or CLK[4])
+    local offset = self:fetch(self._pc)
+    local base = band(self._pc + 1, 0xffff)
+    local target = band(base + (offset < 0x80 and offset or bor(offset, 0xff00)), 0xffff)
+
+    -- A taken branch always performs a dummy read from the sequential PC.
+    self:fetch(base)
+    local page_crossed = band(base, 0xff00) ~= band(target, 0xff00)
+    if page_crossed then
+        -- On a page crossing, the extra read uses the old high byte and the
+        -- target low byte before the corrected address is placed on the bus.
+        self:fetch(bor(band(base, 0xff00), band(target, 0x00ff)))
+    end
+
+    self._pc = target
+    self.clk = self.clk + (page_crossed and CLK[4] or CLK[3])
 end
 
 function CPU:branch_false()
+    -- Even an untaken branch reads its signed displacement byte.
+    self:fetch(self._pc)
     self._pc = band(self._pc + 1, 0xffff)
     self.clk = self.clk + CLK[2]
 end
@@ -710,9 +732,15 @@ function CPU:_jmp_i()
 end
 
 function CPU:_jsr()
-    local data = self._pc + 1
-    self:push16(data)
-    self._pc = self:peek16(self._pc)
+    -- 6502 JSR is not a normal absolute-address fetch: the low target byte
+    -- is fetched first, then the stack is dummy-read, the return address is
+    -- pushed high/low, and only then is the high target byte fetched.
+    local low = self:fetch(self._pc)
+    self._pc = band(self._pc + 1, 0xffff)
+    self:fetch(0x0100 + self._sp) -- internal stack-page dummy read
+    self:push16(self._pc) -- address of the high operand, as required by RTS
+    local high = self:fetch(self._pc)
+    self._pc = band(low + lshift(high, 8), 0xffff)
     self.clk = self.clk + CLK[6]
 end
 
