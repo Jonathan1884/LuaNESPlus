@@ -118,10 +118,12 @@ function CPU:fetch(addr)
 end
 
 function CPU:store(addr, value)
-    if addr < 0 or addr >= CPU.MAINMEM_SIZE then
+    if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    return self._store[addr](addr, value)
+    -- The 2A03 exposes an 8-bit data bus. Keep mapper/device callbacks
+    -- from receiving values wider than one byte, even for external callers.
+    return self._store[addr](addr, band(value, 0xff))
 end
 
 -- Read 16 bits (word) from addr
