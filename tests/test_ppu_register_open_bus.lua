@@ -1,0 +1,83 @@
+-- PPU register open-bus regression tests.
+-- Run from the repository root with LuaJIT:
+--   luajit tests/test_ppu_register_open_bus.lua
+
+bit = require("bit")
+dofile("utils.lua")
+dofile("cpu.lua")
+dofile("ppu.lua")
+
+local function eq(actual, expected, label)
+    assert(actual == expected, string.format("%s: expected %s, got %s",
+        label, tostring(expected), tostring(actual)))
+end
+
+local ppu = setmetatable({
+    update = function() end,
+    io_latch = 0x1b,
+    vblank = true,
+    sp_zero_hit = true,
+    sp_overflow = false,
+    scroll_toggle = true,
+    vblanking = true
+}, PPU._mt)
+
+eq(ppu:peek_2002(), 0xdb, "PPUSTATUS combines status and open-bus bits")
+eq(ppu.io_latch, 0xdb, "PPUSTATUS drives the returned value onto the latch")
+eq(ppu.scroll_toggle, false, "PPUSTATUS resets the write toggle")
+eq(ppu.vblank, false, "PPUSTATUS read clears vblank")
+eq(ppu:peek_2xxx(), 0xdb, "write-only register read returns the PPU I/O latch")
+
+-- A write to a write-only register updates the shared I/O latch, and a later
+-- read from another write-only register sees the same bus value.
+ppu.io_latch = 0
+ppu:poke_2xxx(nil, 0xa6)
+eq(ppu:peek_2xxx(), 0xa6, "write-only register write updates PPU open bus")
+
+-- The RP2C02 I/O latch is dynamic charge, not permanent storage. Each
+-- bit decays independently after roughly 600 ms of master-clock time.
+local decay_cpu = { clk_total = 0, clk = 0 }
+local decay_ppu = setmetatable({
+    cpu = decay_cpu,
+    io_latch = 0,
+    io_latch_clocks = {}
+}, PPU._mt)
+decay_ppu:drive_io_latch(0xff)
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.59
+eq(decay_ppu:update_io_latch(), 0xff, "PPU bus remains charged before decay threshold")
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.61
+eq(decay_ppu:update_io_latch(), 0x00, "PPU bus bits decay after threshold")
+
+-- OAM DMA must perform real source-page reads instead of a direct RAM
+-- copy, so mapped I/O pages and the CPU data bus observe all 256 reads.
+local dma_reads = 0
+local dma_cpu = {
+    clk = 0,
+    clk_total = 0,
+    odd_clock = function() return false end,
+    update = function() end,
+    current_clock = function() return 0 end,
+    next_frame_clock = function() return 1000000 end,
+    steal_clocks = function(self, clocks) self.clk = self.clk + clocks end,
+    fetch = function(_, addr)
+        dma_reads = dma_reads + 1
+        return bit.band(addr, 0xff)
+    end
+}
+local dma_ppu = setmetatable({
+    cpu = dma_cpu,
+    regs_oam = 0,
+    sp_ram = {},
+    io_latch = 0,
+    io_latch_clocks = {},
+    any_show = false,
+    scanline = 240
+}, PPU._mt)
+dma_ppu:poke_4014(0x4014, 0x02)
+eq(dma_reads, 256, "OAM DMA reads all 256 source bytes through CPU bus")
+eq(dma_cpu.clk, CPU.CLK[1] * 513, "even-cycle OAM DMA consumes 513 CPU cycles")
+eq(dma_ppu.sp_ram[1], 0x00, "OAM DMA copies first byte")
+eq(dma_ppu.sp_ram[256], 0xff, "OAM DMA copies last byte")
+eq(dma_ppu.regs_oam, 0, "OAM DMA wraps OAM address")
+
+print("PPU register open-bus tests passed")
