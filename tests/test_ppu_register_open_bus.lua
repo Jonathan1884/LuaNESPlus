@@ -48,4 +48,36 @@ eq(decay_ppu:update_io_latch(), 0xff, "PPU bus remains charged before decay thre
 decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.61
 eq(decay_ppu:update_io_latch(), 0x00, "PPU bus bits decay after threshold")
 
+-- OAM DMA must perform real source-page reads instead of a direct RAM
+-- copy, so mapped I/O pages and the CPU data bus observe all 256 reads.
+local dma_reads = 0
+local dma_cpu = {
+    clk = 0,
+    clk_total = 0,
+    odd_clock = function() return false end,
+    update = function() end,
+    current_clock = function() return 0 end,
+    next_frame_clock = function() return 1000000 end,
+    steal_clocks = function(self, clocks) self.clk = self.clk + clocks end,
+    fetch = function(_, addr)
+        dma_reads = dma_reads + 1
+        return bit.band(addr, 0xff)
+    end
+}
+local dma_ppu = setmetatable({
+    cpu = dma_cpu,
+    regs_oam = 0,
+    sp_ram = {},
+    io_latch = 0,
+    io_latch_clocks = {},
+    any_show = false,
+    scanline = 240
+}, PPU._mt)
+dma_ppu:poke_4014(0x4014, 0x02)
+eq(dma_reads, 256, "OAM DMA reads all 256 source bytes through CPU bus")
+eq(dma_cpu.clk, CPU.CLK[1] * 513, "even-cycle OAM DMA consumes 513 CPU cycles")
+eq(dma_ppu.sp_ram[1], 0x00, "OAM DMA copies first byte")
+eq(dma_ppu.sp_ram[256], 0xff, "OAM DMA copies last byte")
+eq(dma_ppu.regs_oam, 0, "OAM DMA wraps OAM address")
+
 print("PPU register open-bus tests passed")
