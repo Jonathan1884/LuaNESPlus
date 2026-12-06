@@ -1,6 +1,8 @@
 -- Standalone frontend adapter for the existing NES core.
 -- One call to step() advances one emulated frame and presents the PPU output.
 local ffi=require("ffi")
+-- The legacy core modules expect LuaJIT's bit library in the global namespace.
+bit=bit or require("bit")
 local NES=require("nes")
 local M={}
 local WIDTH,HEIGHT=256,240
