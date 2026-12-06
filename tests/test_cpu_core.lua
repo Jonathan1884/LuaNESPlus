@@ -95,4 +95,24 @@ local boot_cpu = CPU:new({ loglevel = 0, pc = 0x12345 })
 boot_cpu:boot()
 eq(boot_cpu._pc, 0x2345, "boot PC is 16-bit")
 
+-- PPU synchronization is selected per CPU, not through shared class state.
+local cpu_a = CPU:new({ loglevel = 0 })
+local cpu_b = CPU:new({ loglevel = 0 })
+local sync_calls = 0
+cpu_a:add_mappings(0x8000, function() return 0xea end, CPU.UNDEFINED)
+cpu_b:add_mappings(0x8000, function() return 0xea end, CPU.UNDEFINED)
+cpu_a._pc = 0x8000
+cpu_b._pc = 0x8000
+cpu_a.ppu_sync = true
+cpu_a.ppu = {
+    sync = function(_, clock)
+        sync_calls = sync_calls + 1
+        eq(clock, 24, "PPU sync receives executed CPU clock")
+    end
+}
+cpu_a:run()
+eq(sync_calls, 1, "PPU sync enabled on first CPU")
+cpu_b:run()
+eq(sync_calls, 1, "second CPU does not inherit PPU sync")
+
 print("CPU core regression tests passed")
