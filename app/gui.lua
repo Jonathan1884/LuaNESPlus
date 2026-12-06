@@ -328,8 +328,16 @@ function Gui:draw_settings()
    else
     self:label(282,320,"Off uses the standard fixed-function OpenGL 2.1 pipeline.",C.muted)
     self:hit(246,286,270,34,function()
-     self.prefs.opengl_glsl=not self.prefs.opengl_glsl
-     self:apply_video_backend("opengl_21",names)
+     local previous=self.prefs.opengl_glsl
+     self.prefs.opengl_glsl=not previous
+     local ok,why=self.p:set_video_backend("opengl_21",{glsl=self.prefs.opengl_glsl})
+     if not ok then
+      self.prefs.opengl_glsl=previous
+      self.status="Could not switch OpenGL 2.1 mode: "..tostring(why)
+      return
+     end
+     self.prefs.video_backend="opengl_21"; self:save()
+     self.status="OpenGL 2.1 rendering mode set to "..(self.prefs.opengl_glsl and "GLSL" or "standard fixed-function").."."
     end)
    end
   end
