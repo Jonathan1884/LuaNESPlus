@@ -148,6 +148,21 @@ function CPU:peek_ram(addr)
     return self.ram[band(addr, RAM_SIZE - 1)]
 end
 
+function CPU:read_ram(addr)
+    local value = self.ram[band(addr, RAM_SIZE - 1)]
+    if type(value) == "number" then
+        self.data_bus = band(value, 0xff)
+    end
+    return value
+end
+
+function CPU:write_ram(addr, value)
+    value = band(value, 0xff)
+    self.ram[band(addr, RAM_SIZE - 1)] = value
+    self.data_bus = value
+    return value
+end
+
 function CPU:poke_ram(addr, data)
     self.ram[addr % RAM_SIZE] = band(data, 0xff)
 end
@@ -221,10 +236,12 @@ function CPU:reset()
     self.irq_flags = 0
     self.jammed = false
     self.data = 0
+    self.data_bus = 0
     self.addr = 0
     self.bus_addr = nil
     self.bus_rw = nil
     self.opcode = nil
+    self._cycle_mode = false
 
     self._a = 0
     self._x = 0
@@ -265,6 +282,8 @@ function CPU:new(conf)
     -- configuration safe for CPU:run() in that case.
     cpu.conf.loglevel = cpu.conf.loglevel or 0
     cpu.conf.debug = UTILS.print
+    cpu.bus_trace = cpu.conf.bus_trace
+    cpu.data_bus = 0
     cpu.ram = fill({}, UNDEFINED, RAM_SIZE)
     cpu.ram[0] = UNDEFINED
     cpu._store = fill({}, UNDEFINED, CPU.MAINMEM_SIZE)
@@ -697,28 +716,28 @@ end
 
 -- transfer instructions
 function CPU:_tax()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     local a = self._a
     self._x = a
     self._p_nz = a
 end
 
 function CPU:_tay()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     local a = self._a
     self._y = a
     self._p_nz = a
 end
 
 function CPU:_txa()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     local x = self._x
     self._a = x
     self._p_nz = x
 end
 
 function CPU:_tya()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     local y = self._y
     self._a = y
     self._p_nz = y
@@ -904,7 +923,7 @@ function CPU:_inc()
 end
 
 function CPU:_dex()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     local x = band(self._x - 1, 0xff)
     self.data = x
     self._p_nz = x
@@ -912,21 +931,21 @@ function CPU:_dex()
 end
 
 function CPU:_dey()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._y = band(self._y - 1, 0xff)
     self.data = self._y
     self._p_nz = self._y
 end
 
 function CPU:_inx()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._x = band(self._x + 1, 0xff)
     self.data = self._x
     self._p_nz = self._x
 end
 
 function CPU:_iny()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._y = band(self._y + 1, 0xff)
     self.data = self._y
     self._p_nz = self._y
@@ -934,32 +953,32 @@ end
 
 -- flags instructions
 function CPU:_clc()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_c = 0
 end
 
 function CPU:_sec()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_c = 1
 end
 
 function CPU:_cld()
-    self.clk = CLK[2] + self.clk
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_d = 0
 end
 
 function CPU:_sed()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_d = 8
 end
 
 function CPU:_clv()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_v = 0
 end
 
 function CPU:_sei()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_i = 0x04
     -- Setting I masks IRQs; it must never synchronously enter the IRQ
     -- handler from inside SEI. Any previously scheduled IRQ edge is canceled.
@@ -967,7 +986,7 @@ function CPU:_sei()
 end
 
 function CPU:_cli()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     if self._p_i ~= 0 then
         self._p_i = 0
         if self.irq_flags ~= 0 then
@@ -1019,13 +1038,13 @@ function CPU:_plp()
 end
 
 function CPU:_tsx()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._p_nz = self._sp
     self._x = self._sp
 end
 
 function CPU:_txs()
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self._sp = self._x
 end
 
@@ -1244,7 +1263,7 @@ function CPU:rw_op(instr, mode, store)
 end
 
 function CPU:a_op(instr)
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self.data = self._a
     instr(self)
     self._a = self.data
@@ -1252,7 +1271,9 @@ end
 
 function CPU:no_op(_instr, ops, ticks)
     self._pc = self._pc + ops
-    self.clk = self.clk + ticks * CPU.RP2A03_CC
+    if not self._cycle_mode then
+        self.clk = self.clk + ticks * CPU.RP2A03_CC
+    end
 end
 
 function CPU:do_clock()
@@ -1292,20 +1313,42 @@ for _, opcode in ipairs({
 
 function CPU:_run_once()
     -- A 2A03 JAM/KIL opcode halts CPU instruction execution until reset.
-    -- Advance to the current scheduler boundary so APU/PPU time can continue.
     if self.jammed then
         self.clk = self.clk_target
         return
     end
-    self.opcode = self:fetch(self._pc)
-    self._pc = band(self._pc + 1, 0xffff)
 
     if CPU.IMPLIED_DUMMY_READ[self.opcode] then self:fetch(self._pc) end
     local operationData = DISPATCH[self.opcode]
     -- Dispatch entries contain resolved function references, avoiding a
     -- string-keyed CPU table lookup for every emulated instruction.
     local operation = operationData[1]
-    operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+
+    if CYCLE_IMPLIED[opcode] then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
+        self._cycle_mode = true
+        self:read_cycle(self._pc) -- implied-mode dummy read
+        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+        self._cycle_mode = false
+    elseif CYCLE_BRANCH[opcode] then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
+        self._cycle_mode = true
+        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+        self._cycle_mode = false
+    elseif opcode == 0x20 then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
+        self._cycle_mode = true
+        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+        self._cycle_mode = false
+    else
+        -- Legacy instructions retain their original aggregate timing and
+        -- perform their opcode fetch through the original unclocked path.
+        self._pc = band(self._pc + 1, 0xffff)
+        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+    end
     self._pc = band(self._pc, 0xffff)
 end
 
