@@ -210,7 +210,7 @@ local ux_cpu = CPU:new({ loglevel = 0 })
 local ux_rom = ROM:new({ romfile = "uxrom.nes" }, ux_cpu, exponent_ppu,
     "uxrom.nes", ux_bytes, "NES\\x1a" .. string.rep("\\0", 12))
 ux_rom:reset()
-ux_cpu:store(0x8000, 0x02) -- ROM byte $03 AND write $02 selects bank 2 (third bank).
+ux_cpu:store(0x8000, 0x02) -- ROM byte $03 AND write $02 selects the third PRG bank.
 eq(ux_rom.prg_ref[0x8001], 0x33, "UxROM submapper 2 bus-conflict bank selection")
 
 local chr_cpu, chr_rom = make_cartridge(1, 1, false)
