@@ -35,7 +35,7 @@ local function make_rom(mapper, submapper, prg_banks)
         set_chr_mem = function() end,
         update = function() end
     }
-    local raw_header = "NES\\x1a" .. string.rep("\\0", 12)
+    local raw_header = "NES\x1a" .. string.rep("\0", 12)
     local rom = ROM.MAPPER_DB[mapper]:new(
         { romfile = "submapper-test.nes" }, cpu, ppu,
         "submapper-test.nes", bytes, raw_header
