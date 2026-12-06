@@ -368,9 +368,9 @@ function Gui:draw_controllers()
  self:toolbar()
  self:label(28,122,"Controller configuration",C.ink)
  self:button(950,110,150,34,"Back to library",function() self.page="Games" end,false,true)
- local backend_labels={sdl="SDL Gamepad",xinput="XInput",dinput="DirectInput",keyboard_mouse="Keyboard + Mouse"}
+ local backend_labels={sdl="SDL Gamepad",xinput="XInput",keyboard_mouse="Keyboard + Mouse"}
  self:dropdown(28,166,300,"Input Backend",backend_labels[self.prefs.input_backend] or "SDL Gamepad",
-  {{label="SDL Gamepad",value="sdl"},{label="XInput",value="xinput"},{label="DirectInput",value="dinput"},{label="Keyboard + Mouse",value="keyboard_mouse"}},
+  {{label="SDL Gamepad",value="sdl"},{label="XInput",value="xinput"},{label="Keyboard + Mouse",value="keyboard_mouse"}},
   function(v)
    self.prefs.input_backend=v.value; self.capture=nil
    self.last_gamepad_buttons=nil; self.last_gamepad_axes=nil
