@@ -59,11 +59,8 @@ function M:poll()
  if self.dll.LNP_DInputGetState(0,raw)==0 then return nil end
  local s=raw[0]
  local axes={}
- local aliases={"left_x","left_y","right_x","right_y","axis_4","axis_5","axis_6","axis_7"}
  for i=0,7 do
-  local value=norm(s.axes[i])
-  axes["axis_"..i]=value
-  axes[aliases[i+1]]=value
+  axes["axis_"..i]=norm(s.axes[i])
  end
  local buttons={}
  for i=0,127 do buttons["button-"..(i+1)]=bit.band(tonumber(s.buttons[i]),0x80)~=0 end
