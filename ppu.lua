@@ -1358,16 +1358,16 @@ function PPU:batch_render_eight_pixels_sp()
     local size = self.output_pixels_size
     if self.bg_enabled then
         local hclk = self.hclk
-        local hclk255 = hclk ~= 255
         local sp_map = self.sp_map
         for i = 1, 8 do
+            local x = hclk + i - 1
             local px = self:index_bg_pxs(i)
-            local sprite = sp_map[hclk + i - 1]
+            local sprite = sp_map[x]
             if sprite then
                 if px % 4 == 0 then
                     px = sprite[2]
                 else
-                    if sprite[1] and hclk255 then
+                    if sprite[1] and x ~= 255 then
                         self.sp_zero_hit = true
                     end
                     if not sprite[0] then
