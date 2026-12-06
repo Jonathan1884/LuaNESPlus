@@ -36,8 +36,9 @@ CPU.ClockRates = {
     Pal = 1662607,
     Dendy = 1773448
 }
-local RAM_SIZE, UNDEFINED, NMI_VECTOR, IRQ_VECTOR, FOREVER_CLOCK =
+local RAM_SIZE, MAINMEM_SIZE, UNDEFINED, NMI_VECTOR, IRQ_VECTOR, FOREVER_CLOCK =
     CPU.RAM_SIZE,
+    CPU.MAINMEM_SIZE,
     CPU.UNDEFINED,
     CPU.NMI_VECTOR,
     CPU.IRQ_VECTOR,
@@ -110,7 +111,7 @@ end
 function CPU:fetch(addr)
     -- Keep the common in-range bus path free of bit operations; only wrap
     -- boundary/invalid addresses that can arise from 16-bit arithmetic.
-    if addr < 0 or addr >= CPU.MAINMEM_SIZE then
+    if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
     return self._fetch[addr](addr)
@@ -258,7 +259,7 @@ end
 
 function CPU:boot()
     self.clk = CLK[7] -- clocks it takes to boot
-    self._pc = self.conf.pc or self:peek16(CPU.RESET_VECTOR)
+    self._pc = band(self.conf.pc or self:peek16(CPU.RESET_VECTOR), 0xffff)
 end
 
 function CPU:vsync()
