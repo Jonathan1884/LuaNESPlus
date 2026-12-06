@@ -1301,7 +1301,12 @@ local function op(opcodes, args)
                     send_args[#send_args + 1] = (addrmode:sub(1, 3) == "zpg" and "store_zpg" or "store_mem")
                 end
             else
-                send_args = args
+                -- Do not mutate the shared opcode template while resolving
+                -- names to functions; several opcode groups reuse one table.
+                send_args = {}
+                for i = 1, #args do
+                    send_args[i] = args[i]
+                end
             end
         else
             send_args = { args }
@@ -1313,7 +1318,9 @@ local function op(opcodes, args)
             local value = send_args[i]
             names[i] = value
             if type(value) == "string" then
-                send_args[i] = CPU[value]
+                local fn = CPU[value]
+                assert(type(fn) == "function", "Invalid CPU dispatch function: " .. value)
+                send_args[i] = fn
             end
         end
         DISPATCH[opcode] = send_args
