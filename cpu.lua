@@ -129,8 +129,10 @@ function CPU:current_clock()
     return self.clk
 end
 
-function CPU:peek_nop(addr)
-    return rshift(addr, 8)
+function CPU:peek_nop(_addr)
+    -- Unmapped CPU space is open bus: it returns the last value driven by
+    -- the CPU or a device rather than deriving a value from the address.
+    return self.data
 end
 
 function CPU:peek_jam_1(addr)
