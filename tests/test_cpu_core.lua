@@ -17,6 +17,16 @@ local cpu = CPU:new({ loglevel = 0 })
 eq(cpu:peek_ram(0), 0xff, "RAM peek at zero")
 eq(cpu:peek_ram(0x0800), 0xff, "RAM peek mirror")
 
+-- The CPU data bus is 8-bit and all bus addresses wrap to 16 bits.
+local stored_value
+cpu:add_mappings(0x1234, function() return 0x5a end, function(_addr, value)
+    stored_value = value
+end)
+eq(cpu:fetch(0x11234), 0x5a, "fetch wraps bus address")
+cpu:store(0x11234, 0x1ff)
+eq(stored_value, 0xff, "store wraps address and masks data")
+
+
 -- CPU program counter wraps at the 16-bit address-bus boundary.
 cpu:add_mappings(0xffff, function() return 0xea end, CPU.UNDEFINED)
 cpu._pc = 0xffff
@@ -79,5 +89,10 @@ eq(cpu.clk, 24, "JAM advances to scheduler boundary")
 -- Partial configuration tables must still be safe for CPU:run().
 local configured_cpu = CPU:new({ pc = 0x8000 })
 eq(configured_cpu.conf.loglevel, 0, "default log level")
+
+-- A debugger/configured entry point is also constrained to the 16-bit PC.
+local boot_cpu = CPU:new({ loglevel = 0, pc = 0x12345 })
+boot_cpu:boot()
+eq(boot_cpu._pc, 0x2345, "boot PC is 16-bit")
 
 print("CPU core regression tests passed")
