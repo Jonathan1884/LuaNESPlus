@@ -61,7 +61,7 @@ static BOOL CALLBACK add_device(const DIDEVICEINSTANCEW *instance, VOID *context
     hr = device->lpVtbl->SetCooperativeLevel(
         device, g_window, DISCL_BACKGROUND | DISCL_NONEXCLUSIVE);
     if (FAILED(hr)) {
-        IDirectInputDevice8_Release(device);
+        device->lpVtbl->Release(device);
         return DIENUM_CONTINUE;
     }
     device->lpVtbl->EnumObjects(device, set_axis_range, device, DIDFT_AXIS);
@@ -109,14 +109,14 @@ __declspec(dllexport) int __stdcall LNP_DInputGetState(int index, LNP_DINPUT_STA
     hr = g_devices[index]->lpVtbl->Poll(g_devices[index]);
     if (FAILED(hr)) {
         g_devices[index]->lpVtbl->Acquire(g_devices[index]);
-        hr = IDirectInputDevice8_Poll(g_devices[index]);
+        hr = g_devices[index]->lpVtbl->Poll(g_devices[index]);
     }
     if (FAILED(hr)) return 0;
     memset(&state, 0, sizeof(state));
     hr = g_devices[index]->lpVtbl->GetDeviceState(g_devices[index], sizeof(state), &state);
     if (hr == DIERR_INPUTLOST || hr == DIERR_NOTACQUIRED) {
-        IDirectInputDevice8_Acquire(g_devices[index]);
-        hr = IDirectInputDevice8_GetDeviceState(g_devices[index], sizeof(state), &state);
+        g_devices[index]->lpVtbl->Acquire(g_devices[index]);
+        hr = g_devices[index]->lpVtbl->GetDeviceState(g_devices[index], sizeof(state), &state);
     }
     if (FAILED(hr)) return 0;
     out->axes[0] = state.lX;
@@ -135,7 +135,7 @@ __declspec(dllexport) int __stdcall LNP_DInputGetState(int index, LNP_DINPUT_STA
 __declspec(dllexport) void __stdcall LNP_DInputShutdown(void) {
     release_devices();
     if (g_input) {
-        IDirectInput8_Release(g_input);
+        g_input->lpVtbl->Release(g_input);
         g_input = NULL;
     }
     g_window = NULL;
