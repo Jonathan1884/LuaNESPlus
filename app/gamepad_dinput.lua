@@ -14,11 +14,11 @@ local function declare()
   unsigned char buttons[128];
   unsigned long pov[4];
  } LNP_DINPUT_STATE;
- int __stdcall LNP_DInputInitialize(void *window_handle);
- int __stdcall LNP_DInputGetDeviceCount(void);
- const char *__stdcall LNP_DInputGetDeviceName(int index);
- int __stdcall LNP_DInputGetState(int index,LNP_DINPUT_STATE *state);
- void __stdcall LNP_DInputShutdown(void);
+ int LNP_DInputInitialize(void *window_handle);
+ int LNP_DInputGetDeviceCount(void);
+ const char *LNP_DInputGetDeviceName(int index);
+ int LNP_DInputGetState(int index,LNP_DINPUT_STATE *state);
+ void LNP_DInputShutdown(void);
  ]]
  declared=true
 end
