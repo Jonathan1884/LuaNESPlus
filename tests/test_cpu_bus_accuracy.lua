@@ -19,7 +19,11 @@ local memory = {
     [0x8001] = 0xea  -- wrong-page dummy read after crossing to $8101
 }
 for addr, value in pairs(memory) do
-    cpu:add_mappings(addr, function() reads[#reads + 1] = addr; return value end, CPU.UNDEFINED)
+    local mapped_addr, mapped_value = addr, value
+    cpu:add_mappings(mapped_addr, function()
+        reads[#reads + 1] = mapped_addr
+        return mapped_value
+    end, CPU.UNDEFINED)
 end
 
 cpu._pc = 0x80fe
