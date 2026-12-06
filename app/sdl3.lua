@@ -89,7 +89,7 @@ function M.new()
  self.video=video
  local okpad,Gamepads=pcall(require,"app.gamepad_manager")
  if okpad then
-  local okgame,pad=pcall(Gamepads.new,sdl)
+  local okgame,pad=pcall(Gamepads.new,sdl,win)
   if okgame then self.gamepads=pad else self.gamepad_error=tostring(pad) end
  else self.gamepad_error=tostring(Gamepads) end
  return self
