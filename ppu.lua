@@ -923,7 +923,8 @@ function PPU:load_sprite(pat0, pat1, buffer_idx)
         --table.clear(self.sp_map)
     end
     for i = 1, 8 do
-        local x = x_base + i
+        -- OAM X is the first visible pixel's zero-based screen coordinate.
+        local x = x_base + i - 1
         local clr = band(rshift(pat, (pos[i] * 2)), 3)
         if not (self.sp_map[x] or clr == 0) then
             local sprite = self.sp_map_buffer[x]
