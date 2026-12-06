@@ -968,25 +968,19 @@ function PPU:poke_4014(_addr, data) -- DMA
     self:update(RP2C02_CC)
     self.cpu:steal_clocks(CPU.CLK[1])
     data = lshift(data, 8)
-    if
-        self.regs_oam == 0 and data < 0x2000 and
-        ((not self.any_show) or self.cpu:current_clock() <= PPU.RP2C02_HVINT - CPU.CLK[1] * 512)
-    then
-        self.cpu:steal_clocks(CPU.CLK[1] * 512)
-        self.cpu:sprite_dma(band(data, 0x7ff), self.sp_ram)
-        self:drive_io_latch(self.sp_ram[0xff + 1])
-    else
-        repeat
-            self:drive_io_latch(self.cpu:fetch(data))
-            data = data + 1
-            self.cpu:steal_clocks(CPU.CLK[1])
-            self:update(RP2C02_CC)
-            self.cpu:steal_clocks(CPU.CLK[1])
-            self:drive_io_latch(self:io_latch_mask(self.io_latch))
-            self.sp_ram[self.regs_oam + 1] = self.io_latch
-            self.regs_oam = band(self.regs_oam + 1, 0xff)
-        until not (band(data, 0xff) ~= 0)
-    end
+    -- Always perform the 256 real CPU-bus reads. The former fast path copied
+    -- RAM directly and skipped open-bus updates, I/O side effects, and DMA
+    -- interactions with $2002/$2007/$4015/$4016.
+    repeat
+        self:drive_io_latch(self.cpu:fetch(data))
+        data = data + 1
+        self.cpu:steal_clocks(CPU.CLK[1])
+        self:update(RP2C02_CC)
+        self.cpu:steal_clocks(CPU.CLK[1])
+        self:drive_io_latch(self:io_latch_mask(self.io_latch))
+        self.sp_ram[self.regs_oam + 1] = self.io_latch
+        self.regs_oam = band(self.regs_oam + 1, 0xff)
+    until not (band(data, 0xff) ~= 0)
 end
 
 function PPU:peek_4014(_addr)
