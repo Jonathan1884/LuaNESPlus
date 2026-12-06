@@ -96,6 +96,19 @@ near(quiet_mixer:sample(), expected_quiet, 1e-12, "TND mixer base output")
 near(loud_mixer:sample(), expected_loud, 1e-12, "TND mixer includes DMC")
 assert(expected_loud > expected_quiet, "DMC contribution must increase TND output")
 
+-- The noise channel feeds the TND mixer at the same 0..15 scale as
+-- the triangle channel. Doubling it here overweights noise in the mixer.
+do
+    local noise = Noise:new({ update = function() end })
+    noise.is_active = true
+    noise.timer = 1
+    noise.rate = 1
+    noise.freq = 4
+    noise.bits = 0x4000 -- bit zero clear: the noise DAC is open
+    noise.envelope = { output = 15 }
+    eq(noise:sample(), 15, "noise channel uses the standard 0..15 mixer level")
+end
+
 -- A zero TND input must produce exact silence rather than NaN or infinity.
 local silent_mixer = MIXER:new(channel(0), channel(0), channel(0), channel(0), channel(0))
 eq(silent_mixer:sample(), 0, "silent TND mixer output")
