@@ -914,7 +914,7 @@ function Noise:sample()
   self.timer = self.timer - self.rate
   if self.is_active then
     if self.timer >= 0 then
-      return self.bits % 2 == 0 and self.envelope.output * 2 or 0
+      return self.bits % 2 == 0 and self.envelope.output or 0
     end
 
     local sum = self.bits % 2 == 0 and (self.timer + self.rate) or 0
@@ -925,7 +925,7 @@ function Noise:sample()
       end
       self.timer = self.timer + self.freq
     until not (self.timer < 0)
-    return (sum * self.envelope.output + self.rate / 2) / self.rate * 2
+    return (sum * self.envelope.output + self.rate / 2) / self.rate
   else
     while self.timer < 0 do
       self.bits = self.shifter[self.bits]
