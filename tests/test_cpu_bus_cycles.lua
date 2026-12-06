@@ -52,6 +52,45 @@ do
     eq(cpu.data_bus, 0xea, "TAX leaves dummy-read value on data bus")
 end
 
+-- The CPU data-bus latch survives unmapped reads and is refreshed by writes.
+do
+    local cpu = CPU:new({ loglevel = 0 })
+    cpu.data_bus = 0xa5
+    eq(cpu:fetch(0x5000), 0xa5, "unmapped read returns open bus")
+    cpu:store(0x5000, 0x3c)
+    eq(cpu.data_bus, 0x3c, "CPU write updates data-bus latch")
+    eq(cpu:fetch(0x5001), 0x3c, "unmapped read retains last bus value")
+end
+
+-- Accumulator-mode shifts also use the two-cycle implied bus sequence.
+do
+    local cpu, events = make_cpu()
+    map_bytes(cpu, 0x8000, { 0x0a, 0xea })
+    cpu._pc = 0x8000
+    cpu._a = 0x81
+    cpu:run_once()
+    eq(#events, 2, "ASL A bus event count")
+    check_read(events[1], 0x8000, 12, "ASL A opcode")
+    check_read(events[2], 0x8001, 24, "ASL A dummy read")
+    eq(cpu._a, 0x02, "ASL A result")
+    eq(cpu._p_c, 1, "ASL A carry")
+    eq(cpu.clk, 24, "ASL A two-cycle timing")
+end
+
+-- A non-taken branch consumes only its opcode and displacement cycles.
+do
+    local cpu, events = make_cpu()
+    map_bytes(cpu, 0x8000, { 0xd0, 0x02, 0xea })
+    cpu._pc = 0x8000
+    cpu._p_nz = 0
+    cpu:run_once()
+    eq(#events, 2, "not-taken branch bus event count")
+    check_read(events[1], 0x8000, 12, "not-taken branch opcode")
+    check_read(events[2], 0x8001, 24, "not-taken branch displacement")
+    eq(cpu._pc, 0x8002, "not-taken branch sequential PC")
+    eq(cpu.clk, 24, "not-taken branch timing")
+end
+
 -- Taken branch: opcode, displacement, then sequential-PC dummy read.
 do
     local cpu, events = make_cpu()
