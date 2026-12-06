@@ -64,4 +64,20 @@ eq(cpu._p_i, 0x04, "PLP restores interrupt-disable flag")
 eq(cpu.clk_irq, CPU.FOREVER_CLOCK, "PLP masks pending IRQ")
 eq(cpu._pc, pc_before_plp, "PLP does not dispatch masked IRQ")
 
+-- JAM/KIL locks instruction execution. The scheduler may advance clocks,
+-- but the opcode at the jammed PC must never execute.
+cpu.jammed = true
+cpu._pc = 0x1234
+cpu.clk = 10
+cpu.clk_target = 24
+cpu.opcode = nil
+cpu.run_once(cpu)
+eq(cpu._pc, 0x1234, "JAM holds program counter")
+eq(cpu.opcode, nil, "JAM does not fetch another opcode")
+eq(cpu.clk, 24, "JAM advances to scheduler boundary")
+
+-- Partial configuration tables must still be safe for CPU:run().
+local configured_cpu = CPU:new({ pc = 0x8000 })
+eq(configured_cpu.conf.loglevel, 0, "default log level")
+
 print("CPU core regression tests passed")
