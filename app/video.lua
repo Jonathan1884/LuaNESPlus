@@ -299,12 +299,20 @@ function M:draw_frame()
  end
  return true
 end
-function M:shutdown()
+function M:close_window()
  local s=self.platform.sdl
  if self.frame_texture then s.SDL_DestroyTexture(self.frame_texture); self.frame_texture=nil end
  if self.game_renderer then s.SDL_DestroyRenderer(self.game_renderer); self.game_renderer=nil end
  if self.gl_context then s.SDL_GL_DestroyContext(self.gl_context); self.gl_context=nil end
  if self.game_window then s.SDL_DestroyWindow(self.game_window); self.game_window=nil end
- self.source_buffer=nil; self.rgba_buffer=nil
+ self.game_window_id=nil
+ self.gl=nil; self.gl_program=nil; self.gl_uniform=nil
+ self.gl_texture[0]=0; self.gl_vao[0]=0; self.gl_vbo[0]=0
+ self.gl_alloc_w=nil; self.gl_alloc_h=nil
+ self.frame_w=0; self.frame_h=0
+ self.source_buffer=nil; self.rgba_buffer=nil; self.pixel_capacity=0
+end
+function M:shutdown()
+ self:close_window()
 end
 return M
