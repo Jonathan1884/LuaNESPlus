@@ -109,6 +109,7 @@ function M.load(path)
     local pref=key:sub(6)
     if pref=="audio_rate" then result.preferences.audio_rate=tonumber(value)
     elseif pref=="volume" then result.preferences.volume=tonumber(value)
+    elseif pref=="opengl_glsl" then result.preferences.opengl_glsl=(value=="true")
     else result.preferences[pref]=decode(value) end
    elseif key and key:sub(1,5)=="bind_" then
     result.preferences.bindings[key:sub(6)]=decode(value)
@@ -135,6 +136,7 @@ function M.save(path,values)
   "pref_audio_backend="..encode(p.audio_backend),
   "pref_audio_rate="..tostring(p.audio_rate),"pref_volume="..tostring(p.volume),
   "pref_input_backend="..encode(p.input_backend),"pref_video_backend="..encode(p.video_backend),
+  "pref_opengl_glsl="..tostring(p.opengl_glsl),
   "bind_up="..encode(p.bindings.up),"bind_down="..encode(p.bindings.down),
   "bind_left="..encode(p.bindings.left),"bind_right="..encode(p.bindings.right),
   "bind_select="..encode(p.bindings.select),"bind_start="..encode(p.bindings.start),
