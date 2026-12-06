@@ -642,7 +642,10 @@ end
 function CPU:abs_reg(indexed, read, write)
     local addr = self._pc + 1
     local i = indexed + self:fetch(self._pc)
-    self.addr = band(lshift(self:fetch(addr), 8) + i, 0xffff)
+    local base_high = self:fetch(addr)
+    self.unstable_store_mask = band(base_high + 1, 0xff)
+    self.unstable_store_page_crossed = band(i, 0x100) ~= 0
+    self.addr = band(lshift(base_high, 8) + i, 0xffff)
     if write then
         addr = band(self.addr - band(i, 0x100), 0xffff)
         self:fetch(addr)
@@ -682,14 +685,17 @@ function CPU:ind_y(read, write)
     self._pc = self._pc + 1
     local ram = self.ram
     local indexed = self:fetch(addr) + self._y
+    local base_high = self:fetch(band(addr + 1, 0xff))
+    self.unstable_store_mask = band(base_high + 1, 0xff)
+    self.unstable_store_page_crossed = indexed > 0xff
     self.clk = self.clk + CLK[4]
     if write then
         self.clk = self.clk + CLK[1]
-        self.addr = lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed
-        addr = self.addr - band(indexed, 0x100) -- for inlining fetch
+        self.addr = band(lshift(base_high, 8) + indexed, 0xffff)
+        addr = band(self.addr - band(indexed, 0x100), 0xffff) -- wrong-page dummy read
         self:fetch(addr)
     else
-        self.addr = band(lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed, 0xffff)
+        self.addr = band(lshift(base_high, 8) + indexed, 0xffff)
         if band(indexed, 0x100) ~= 0 then
             addr = band(self.addr - 0x100, 0xffff) -- for inlining fetch
             self:fetch(addr)
@@ -1163,23 +1169,30 @@ function CPU:_sbx()
     self._p_nz = self._x
 end
 
+-- AHX/SHX/SHY/TAS mask their data with the unindexed base high byte + 1.
+-- On a page crossing, the data byte also corrupts the effective high address.
+function CPU:unstable_store(value)
+    self.data = band(value, self.unstable_store_mask or 0xff)
+    if self.unstable_store_page_crossed then
+        self.addr = bor(lshift(self.data, 8), band(self.addr, 0xff))
+    end
+end
+
 function CPU:_sha()
-    self.data = band(self._a, band(self._x, (rshift(self.addr, 8) + 1)))
+    self:unstable_store(band(self._a, self._x))
 end
 
 function CPU:_shs()
     self._sp = band(self._a, self._x)
-    self.data = band(self._sp, (rshift(self.addr, 8) + 1))
+    self:unstable_store(self._sp)
 end
 
 function CPU:_shx()
-    self.data = band(self._x, (rshift(self.addr, 8) + 1))
-    self.addr = bor(lshift(self.data, 8), band(self.addr, 0xff))
+    self:unstable_store(self._x)
 end
 
 function CPU:_shy()
-    self.data = band(self._y, (rshift(self.addr, 8) + 1))
-    self.addr = bor(lshift(self.data, 8), band(self.addr, 0xff))
+    self:unstable_store(self._y)
 end
 
 function CPU:_slo()
