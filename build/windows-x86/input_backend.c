@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <dinput.h>
 #include <stdint.h>
+#include <wchar.h>
 #include <string.h>
 
 #define LNP_MAX_DEVICES 16
