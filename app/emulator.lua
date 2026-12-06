@@ -16,7 +16,9 @@ local function clamp(v)
  return math.floor(v)
 end
 local function color_key(rgb)
- return tostring(clamp(rgb[1]))..":"..tostring(clamp(rgb[2]))..":"..tostring(clamp(rgb[3]))
+ -- Numeric RGB keys avoid allocating and hashing a new string for every
+ -- rendered pixel (61,440 pixels per frame).
+ return clamp(rgb[1])*65536+clamp(rgb[2])*256+clamp(rgb[3])
 end
 function M.frame_to_indexed(ppu)
  local output=ppu.output_pixels
