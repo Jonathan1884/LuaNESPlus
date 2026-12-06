@@ -49,9 +49,9 @@ alone is never treated as the game's identity.
 The controller selector routes input to one selected adapter:
 - **SDL Gamepad** uses SDL's standardized Gamepad API.
 - **XInput** calls the Windows XInput API directly (XInput 1.4, 1.3, or 9.1.0).
-- **DirectInput / Raw Joystick** reads the low-level SDL joystick interface,
-  bypassing SDL's standardized Gamepad mapping so raw button, axis and POV
-  inputs can be mapped. SDL chooses the available Windows joystick driver.
+- **DirectInput** uses a native DirectInput 8 COM adapter compiled as
+  `LuaNESPlusInput.dll`. It enumerates attached game controllers and reads
+  their raw buttons, eight axes and POV hat without SDL's Gamepad mapping.
 - **Keyboard + Mouse** disables controller polling.
 
 The separate mapping editor shows normalized analog values. In the Controller
@@ -60,9 +60,8 @@ a stick, or squeeze a trigger. The first axis direction to cross **strictly
 above 0.90** (or below -0.90) is captured; a competing value such as 0.89 is
 ignored. Analog bindings remain continuous 0–1 inputs in the expression
 evaluator. Run `luajit tests/test_input_capture.lua` to test threshold and
-first-crossing behavior. The DirectInput / Raw Joystick adapter uses SDL's
-low-level joystick abstraction; it is not a separately implemented
-IDirectInput8 COM client.
+first-crossing behavior. The DirectInput helper is built for x86 alongside the native launcher and is
+required by the staged Windows package.
 
 ## Build for Windows
 
