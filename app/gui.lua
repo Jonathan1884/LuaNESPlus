@@ -232,7 +232,7 @@ function Gui:draw_settings()
    self.prefs.execution_mode=v
    if jit then if v=="jit" then jit.on() else jit.off() end end
   end)
-  self:label(250,250,"JIT is used by the frontend Lua runtime; NES CPU emulation settings will appear when the core is connected.",C.muted)
+  self:label(250,250,"Launched cartridges use the 2A03 CPU core and its 256-entry opcode dispatch, including unofficial opcodes. Cycle and interrupt accuracy still need ROM-suite validation.",C.muted)
  elseif self.settings_page=="Audio" then
   self:dropdown(250,170,300,"Audio backend",self.prefs.audio_backend,{"sdl","openal"},function(v) self.prefs.audio_backend=v end)
   self:dropdown(580,170,300,"Sample rate",tostring(self.prefs.audio_rate).." Hz",{"44100","48000"},function(v) self.prefs.audio_rate=tonumber(v) end)
