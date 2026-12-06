@@ -177,6 +177,28 @@ function ROM:new(conf, cpu, ppu, basename, bytes, str, custom_metatable)
     return rom
 end
 
+-- Read only the iNES header so NES.new can select CPU/PPU/APU timing
+-- before constructing any device. ROM.load still performs full validation.
+function ROM.detect_region(filename)
+    local inp, open_error = io.open(filename, "rb")
+    if not inp then
+        error(string.format("Unable to open ROM '%s': %s", filename, tostring(open_error)), 2)
+    end
+    local header = inp:read(16) or ""
+    assert(inp:close())
+    if #header < 16 or header:sub(1, 4) ~= "NES\\x1a" then
+        error("Invalid or incomplete iNES header", 2)
+    end
+
+    local flags7 = header:byte(8)
+    local is_nes2 = band(flags7, 0x0c) == 0x08
+    if is_nes2 then
+        local timing = band(header:byte(13), 0x03)
+        return ({ "NTSC", "PAL", "Multi-region", "Dendy" })[timing + 1]
+    end
+    return band(header:byte(10), 0x01) ~= 0 and "PAL" or "NTSC"
+end
+
 function ROM.load(conf, cpu, ppu)
     local filename = conf.romfile
     if type(filename) ~= "string" or filename == "" then
@@ -321,11 +343,8 @@ function ROM:parse_header(buf, str)
         end
     end
 
-    if is_nes2 and self.region ~= "NTSC" and self.region ~= "Multi-region" then
-        error(self.region .. " NES 2.0 timing is not implemented yet")
-    end
-    if not is_nes2 and self.region == "PAL" then
-        error("PAL timing is not implemented yet")
+    if self.region == "Dendy" then
+        error("Dendy timing is not implemented yet")
     end
 
     self.prg_rom_size = prg_banks * 0x4000
