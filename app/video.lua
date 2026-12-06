@@ -15,7 +15,7 @@ local C={
  GL_COMPILE_STATUS=0x8B81, GL_LINK_STATUS=0x8B82, GL_INFO_LOG_LENGTH=0x8B84,
  GL_ARRAY_BUFFER=0x8892, GL_STATIC_DRAW=0x88E4, GL_FLOAT=0x1406,
  GL_TRIANGLE_STRIP=5, GL_TEXTURE0=0x84C0, GL_FALSE=0,
- GL_QUADS=7, GL_PROJECTION=0x1701, GL_MODELVIEW=0x1700
+ GL_QUADS=7, GL_PROJECTION=0x1701, GL_MODELVIEW=0x1700, GL_TEXTURE_2D_ENABLE=0x0DE1
 }
 ffi.cdef[[
 typedef struct SDL_Window SDL_Window; typedef struct SDL_Renderer SDL_Renderer; typedef struct SDL_Texture SDL_Texture;
@@ -100,19 +100,21 @@ local function init_gl(self)
  P("TexImage2D","void(*)(unsigned int,int,int,int,int,int,unsigned int,unsigned int,const void*)")
  P("TexSubImage2D","void(*)(unsigned int,int,int,int,int,int,unsigned int,unsigned int,const void*)")
  P("ActiveTexture","void(*)(unsigned int)")
- P("CreateShader","unsigned int(*)(unsigned int)")
- P("ShaderSource","void(*)(unsigned int,int,const char**,const int*)")
- P("CompileShader","void(*)(unsigned int)")
- P("GetShaderiv","void(*)(unsigned int,unsigned int,int*)")
- P("GetShaderInfoLog","void(*)(unsigned int,int,int*,char*)")
- P("CreateProgram","unsigned int(*)(void)")
- P("AttachShader","void(*)(unsigned int,unsigned int)")
- P("LinkProgram","void(*)(unsigned int)")
- P("GetProgramiv","void(*)(unsigned int,unsigned int,int*)")
- P("GetProgramInfoLog","void(*)(unsigned int,int,int*,char*)")
- P("UseProgram","void(*)(unsigned int)")
- P("GetUniformLocation","int(*)(unsigned int,const char*)")
- P("Uniform1i","void(*)(int,int)")
+ if self.glsl then
+  P("CreateShader","unsigned int(*)(unsigned int)")
+  P("ShaderSource","void(*)(unsigned int,int,const char**,const int*)")
+  P("CompileShader","void(*)(unsigned int)")
+  P("GetShaderiv","void(*)(unsigned int,unsigned int,int*)")
+  P("GetShaderInfoLog","void(*)(unsigned int,int,int*,char*)")
+  P("CreateProgram","unsigned int(*)(void)")
+  P("AttachShader","void(*)(unsigned int,unsigned int)")
+  P("LinkProgram","void(*)(unsigned int)")
+  P("GetProgramiv","void(*)(unsigned int,unsigned int,int*)")
+  P("GetProgramInfoLog","void(*)(unsigned int,int,int*,char*)")
+  P("UseProgram","void(*)(unsigned int)")
+  P("GetUniformLocation","int(*)(unsigned int,const char*)")
+  P("Uniform1i","void(*)(int,int)")
+ end
  if self.backend~="opengl_21" then
   P("GenVertexArrays","void(*)(int,unsigned int*)"); P("BindVertexArray","void(*)(unsigned int)")
   P("GenBuffers","void(*)(int,unsigned int*)"); P("BindBuffer","void(*)(unsigned int,unsigned int)")
@@ -122,9 +124,11 @@ local function init_gl(self)
   P("DrawArrays","void(*)(unsigned int,int,int)")
  else
   P("Begin","void(*)(unsigned int)"); P("End","void(*)(void)")
+  P("Enable","void(*)(unsigned int)")
   P("TexCoord2f","void(*)(float,float)"); P("Vertex2f","void(*)(float,float)")
   P("MatrixMode","void(*)(unsigned int)"); P("LoadIdentity","void(*)(void)")
  end
+ if self.glsl then
  local vs,fs=shader_source(self.backend)
  local function compile(kind,src)
   local id=g.CreateShader(kind); local csrc=ffi.new("const char*[1]",src)
@@ -162,6 +166,7 @@ local function init_gl(self)
   g.EnableVertexAttribArray(1); g.VertexAttribPointer(1,2,C.GL_FLOAT,C.GL_FALSE,16,ffi.cast("void*",8))
  end
  g.UseProgram(program); g.Uniform1i(self.gl_uniform,0)
+ end
 end
 function M.convert_indexed(pixels,width,height,palette)
  local count,why=valid(pixels,width,height); if not count then return nil,why end
@@ -180,36 +185,48 @@ function M.new(platform,options)
  local self=setmetatable({platform=platform,backend=backend,frame_texture=nil,frame_w=0,frame_h=0,
   palette_lut=ffi.new("uint8_t[1024]"),source_buffer=nil,rgba_buffer=nil,pixel_capacity=0,
   game_window=nil,game_window_id=nil,gl_context=nil,gl_texture=ffi.new("unsigned int[1]"),
-  gl_vao=ffi.new("unsigned int[1]"),gl_vbo=ffi.new("unsigned int[1]"),palette_key=nil},{__index=M})
- local s=platform.sdl
- if backend=="software" then
+  gl_vao=ffi.new("unsigned int[1]"),gl_vbo=ffi.new("unsigned int[1]"),palette_key=nil,
+  glsl=backend~="opengl_21" or options.glsl==true},{__index=M})
+ return self
+end
+function M:ensure_window()
+ if self.game_window then return true end
+ local s=self.platform.sdl
+ if self.backend=="software" then
   local w=s.SDL_CreateWindow("LuaNESPlus — Game",768,720,C.SDL_WINDOW_RESIZABLE)
   if w==nil then return nil,"Game window: "..err(s) end
   self.game_window=w; self.game_window_id=tonumber(s.SDL_GetWindowID(w))
   self.game_renderer=s.SDL_CreateRenderer(w,"software")
-  if self.game_renderer==nil then s.SDL_DestroyWindow(w); return nil,"Game renderer: "..err(s) end
+  if self.game_renderer==nil then s.SDL_DestroyWindow(w); self.game_window=nil; self.game_window_id=nil; return nil,"Game renderer: "..err(s) end
  else
   local major,minor,profile=2,1,C.SDL_GL_CONTEXT_PROFILE_COMPATIBILITY
-  if backend=="opengl_33" then major,minor,profile=3,3,C.SDL_GL_CONTEXT_PROFILE_CORE end
-  if backend=="opengl_46" then major,minor,profile=4,6,C.SDL_GL_CONTEXT_PROFILE_CORE end
+  if self.backend=="opengl_33" then major,minor,profile=3,3,C.SDL_GL_CONTEXT_PROFILE_CORE end
+  if self.backend=="opengl_46" then major,minor,profile=4,6,C.SDL_GL_CONTEXT_PROFILE_CORE end
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MAJOR_VERSION,major)
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MINOR_VERSION,minor)
-  if backend~="opengl_21" then s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_PROFILE_MASK,profile) end
+  if self.backend~="opengl_21" then s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_PROFILE_MASK,profile) end
   s.SDL_GL_SetAttribute(C.SDL_GL_DOUBLEBUFFER,1)
   local w=s.SDL_CreateWindow("LuaNESPlus — Game",768,720,C.SDL_WINDOW_OPENGL+C.SDL_WINDOW_RESIZABLE)
   if w==nil then return nil,"OpenGL game window: "..err(s) end
   self.game_window=w; self.game_window_id=tonumber(s.SDL_GetWindowID(w))
   local ctx=s.SDL_GL_CreateContext(w)
-  if ctx==nil then s.SDL_DestroyWindow(w); return nil,"Could not create "..backend.." context: "..err(s) end
+  if ctx==nil then s.SDL_DestroyWindow(w); self.game_window=nil; self.game_window_id=nil; return nil,"Could not create "..self.backend.." context: "..err(s) end
   self.gl_context=ctx
-  if not s.SDL_GL_MakeCurrent(w,ctx) then s.SDL_GL_DestroyContext(ctx); s.SDL_DestroyWindow(w); return nil,"Could not activate OpenGL context: "..err(s) end
+  if not s.SDL_GL_MakeCurrent(w,ctx) then
+   s.SDL_GL_DestroyContext(ctx); s.SDL_DestroyWindow(w); self.gl_context=nil; self.game_window=nil; self.game_window_id=nil
+   return nil,"Could not activate OpenGL context: "..err(s)
+  end
   local ok,why=pcall(init_gl,self)
-  if not ok then s.SDL_GL_DestroyContext(ctx); s.SDL_DestroyWindow(w); return nil,tostring(why) end
+  if not ok then
+   s.SDL_GL_DestroyContext(ctx); s.SDL_DestroyWindow(w); self.gl_context=nil; self.game_window=nil; self.game_window_id=nil
+   return nil,tostring(why)
+  end
  end
- return self
+ return true
 end
 function M:upload_indexed(pixels,width,height,palette)
  local count,why=valid(pixels,width,height); if not count then return nil,why end
+ local created,create_error=self:ensure_window(); if not created then return nil,create_error end
  local key=type(palette)=="table" and palette_signature(palette) or nil
  if not key or #palette<1 or #palette>256 then return nil,"Palette must contain 1 to 256 RGB entries" end
  if key~=self.palette_key then
@@ -269,7 +286,8 @@ function M:draw_frame()
    local rw,rh=self.frame_w*scale,self.frame_h*scale
    local x,y=(w[0]-rw)/2,(h[0]-rh)/2
    g.Viewport(math.floor(x),math.floor(y),math.floor(rw),math.floor(rh))
-   g.UseProgram(self.gl_program); g.ActiveTexture(C.GL_TEXTURE0); g.BindTexture(C.GL_TEXTURE_2D,self.gl_texture[0])
+   if self.glsl then g.UseProgram(self.gl_program) else g.Enable(C.GL_TEXTURE_2D_ENABLE) end
+   g.ActiveTexture(C.GL_TEXTURE0); g.BindTexture(C.GL_TEXTURE_2D,self.gl_texture[0])
    if self.backend=="opengl_21" then
     g.Begin(C.GL_QUADS)
     g.TexCoord2f(0,1); g.Vertex2f(-1,-1); g.TexCoord2f(1,1); g.Vertex2f(1,-1)
