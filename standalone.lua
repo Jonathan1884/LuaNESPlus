@@ -5,9 +5,9 @@ local Paths=require("app.paths")
 local Sdl=require("app.sdl3")
 local Gui=require("app.gui")
 local settings_path,err=Paths.get_settings_path()
-if not settings_path then io.stderr:write("LuaNESPlus: "..tostring(err).."\\n"); os.exit(1) end
+if not settings_path then io.stderr:write("LuaNESPlus: "..tostring(err).."\n"); os.exit(1) end
 local platform,platform_err=Sdl.new()
-if not platform then io.stderr:write("LuaNESPlus: "..tostring(platform_err).."\\n"); os.exit(1) end
+if not platform then io.stderr:write("LuaNESPlus: "..tostring(platform_err).."\n"); os.exit(1) end
 local gui=Gui.new(platform,settings_path)
 if jit then
  if gui.prefs.execution_mode=="interpreter" then jit.off() else jit.on() end
