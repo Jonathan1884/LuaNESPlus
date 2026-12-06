@@ -70,7 +70,15 @@ end
 -- documented unofficial instructions, NOP variants, or JAM/KIL).
 for opcode = 0, 0xff do
     assert(CPU.DISPATCH[opcode], string.format("missing CPU opcode dispatch for $%02X", opcode))
+    assert(type(CPU.DISPATCH[opcode][1]) == "function",
+        string.format("opcode $%02X must have a resolved handler", opcode))
 end
+local lda_dispatch = CPU.DISPATCH[0xa9]
+assert(lda_dispatch[1] == CPU.r_op, "LDA dispatch resolves its operation helper")
+assert(lda_dispatch[2] == CPU._lda, "LDA dispatch resolves its instruction handler")
+assert(lda_dispatch[3] == CPU.imm, "LDA dispatch resolves its addressing mode")
+assert(CPU.DISPATCH_NAMES[0xa9][1] == "r_op", "debugger retains readable dispatch names")
+assert(CPU.DISPATCH_NAMES[0xa9][2] == "_lda", "debugger retains instruction names")
 
 -- A 16 KiB NROM mirrors its single PRG bank into both CPU ROM windows.
 local cpu, rom = make_cartridge(1, 0, false, function(prg)

@@ -1104,7 +1104,7 @@ function CPU:printState()
             self.opcode or 0,
             self:fetch(self._pc + 1) or -1,
             self:fetch(self._pc + 2) or -1,
-            table.concat(DISPATCH[self.opcode] or {}, " "),
+            table.concat(CPU.DISPATCH_NAMES[self.opcode] or {}, " "),
             self.data,
             self.addr,
             self._a,
@@ -1125,7 +1125,7 @@ function CPU:printState()
             self.opcode or 0,
             doFetch and self:fetch(self._pc + 1) or -1,
             doFetch and self:fetch(self._pc + 2) or -1,
-            table.concat(DISPATCH[self.opcode] or {}, " "),
+            table.concat(CPU.DISPATCH_NAMES[self.opcode] or {}, " "),
             self.data,
             self.addr,
             self._a,
@@ -1143,26 +1143,26 @@ function CPU:printState()
 end
 
 function CPU:r_op(instr, mode)
-    self[mode](self, true, false)
-    self[instr](self)
+    mode(self, true, false)
+    instr(self)
 end
 
 function CPU:w_op(instr, mode, store)
-    self[mode](self, false, true)
-    self[instr](self)
-    self[store](self)
+    mode(self, false, true)
+    instr(self)
+    store(self)
 end
 
 function CPU:rw_op(instr, mode, store)
-    self[mode](self, true, true)
-    self[instr](self)
-    self[store](self)
+    mode(self, true, true)
+    instr(self)
+    store(self)
 end
 
 function CPU:a_op(instr)
     self.clk = self.clk + CLK[2]
     self.data = self._a
-    self[instr](self)
+    instr(self)
     self._a = self.data
 end
 
@@ -1203,9 +1203,9 @@ function CPU:_run_once()
     self._pc = band(self._pc + 1, 0xffff)
 
     local operationData = DISPATCH[self.opcode]
-    -- Avoid unpack() on every emulated instruction. Dispatch entries are
-    -- fixed after CPU initialization, so pass their operands directly.
-    local operation = self[operationData[1]]
+    -- Dispatch entries contain resolved function references, avoiding a
+    -- string-keyed CPU table lookup for every emulated instruction.
+    local operation = operationData[1]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
     self._pc = band(self._pc, 0xffff)
 end
@@ -1227,7 +1227,7 @@ function CPU:_run_once_dbg()
     self._pc = band(self._pc + 1, 0xffff)
 
     local operationData = DISPATCH[self.opcode]
-    local operation = self[operationData[1]]
+    local operation = operationData[1]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
     self._pc = band(self._pc, 0xffff)
     --self[operationData[1]](self, operationData[2], operationData[3], operationData[4])
@@ -1261,11 +1261,15 @@ function CPU:run()
         self.run_once = debug_enabled and self._run_once_dbg or self._run_once
     end
 
+    -- The selected instruction runner is stable for the duration of this
+    -- frame. Hoist it out of the per-instruction loop.
+    local run_once = self.run_once
+
     self:do_clock()
     repeat
         --prof.push("inner_loop")
         repeat
-            self:run_once()
+            run_once(self)
         until not (self.clk < self.clk_target)
         self:do_clock()
         --prof.pop("inner_loop")
@@ -1279,6 +1283,7 @@ CPU.ADDRESSING_MODES = {
     uno = { "ind_x", "zpg", "imm", "abs", "ind_y", "zpg_y", "abs_y", "abs_y" }
 }
 CPU.DISPATCH = {}
+CPU.DISPATCH_NAMES = {}
 DISPATCH = CPU.DISPATCH
 
 -- add an op/instruction
@@ -1296,12 +1301,30 @@ local function op(opcodes, args)
                     send_args[#send_args + 1] = (addrmode:sub(1, 3) == "zpg" and "store_zpg" or "store_mem")
                 end
             else
-                send_args = args
+                -- Do not mutate the shared opcode template while resolving
+                -- names to functions; several opcode groups reuse one table.
+                send_args = {}
+                for i = 1, #args do
+                    send_args[i] = args[i]
+                end
             end
         else
             send_args = { args }
         end
+        -- Keep readable opcode names separately for debugger output, while
+        -- the hot execution table stores direct function references.
+        local names = {}
+        for i = 1, #send_args do
+            local value = send_args[i]
+            names[i] = value
+            if type(value) == "string" then
+                local fn = CPU[value]
+                assert(type(fn) == "function", "Invalid CPU dispatch function: " .. value)
+                send_args[i] = fn
+            end
+        end
         DISPATCH[opcode] = send_args
+        CPU.DISPATCH_NAMES[opcode] = names
     end
 end
 
