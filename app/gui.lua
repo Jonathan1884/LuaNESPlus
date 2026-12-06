@@ -107,9 +107,10 @@ function Gui:dropdown(x,y,w,label,value,choices,apply)
  w=math.max(w,math.min(needed,1120-x-12))
  self:label(x,y,label,C.muted,nil,w)
  local top=y+23
- local height=math.max(36,self:line_count(value,w-42)*22+12)
+ local value_lines=self:line_count(value,w-42)
+ local height=math.max(36,value_lines*22+12)
  self.p:rounded_rect(x,top,w,height,4,C.white,C.line)
- self:label(x+10,top+math.floor((height-18)/2),value,C.ink,nil,w-42)
+ self:label(x+10,top+math.floor((height-value_lines*22)/2),value,C.ink,nil,w-42)
  self:label(x+w-22,top+8,"▾",C.muted)
  self:hit(x,top,w,height,function()
   if self.open_dropdown and self.open_dropdown.label==label then
@@ -281,7 +282,7 @@ function Gui:draw_settings()
   self:dropdown(250,170,300,"Execution Engine",engine_labels[self.prefs.execution_mode] or "JIT Recompiler",engine_choices,function(item)
    self.prefs.execution_mode=item.value
    self:save()
-   self.status="Execution engine set to "..engine_labels[item.value].."."
+   self.status="Execution engine set to "..engine_labels[item.value]..". It is applied the next time a cartridge starts."
   end)
   self:dropdown(580,170,300,"Region Override",self.prefs.region_override or "Auto",{"Auto","NTSC","PAL","Dendy"},function(v) self.prefs.region_override=v end)
  elseif self.settings_page=="CPU" then
@@ -449,7 +450,7 @@ function Gui:draw_video_warning()
  self:button(x+250,y+156,116,36,"Cancel",function() self.video_warning=false end,false,true)
  self:button(x+378,y+156,122,36,"Use",function()
   self.video_warning=false
-  self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1 (GLSL 1.20)"})
+  self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1"})
  end,true)
 end
 function Gui:draw_jit_cache_warning()
