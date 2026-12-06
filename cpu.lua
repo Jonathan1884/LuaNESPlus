@@ -1305,7 +1305,31 @@ function CPU:a_op(instr)
 end
 
 function CPU:no_op(_instr, ops, ticks)
-    self._pc = self._pc + ops
+    -- Undocumented NOPs still perform the operand and effective-address
+    -- reads of their addressing mode. Skipping bytes and adding aggregate
+    -- clocks gives the right PC/timing but misses memory-mapped side effects
+    -- and leaves the CPU data bus holding the wrong value.
+    if ops == 1 then
+        local address = self:fetch(self._pc)
+        self._pc = band(self._pc + 1, 0xffff)
+
+        if ticks == 3 then
+            -- Zero-page NOP: opcode, operand, effective-address read.
+            self:fetch(address)
+        elseif ticks == 4 then
+            -- Zero-page,X NOP: the unindexed zero-page address is read
+            -- during the indexing cycle, followed by the indexed address.
+            self:fetch(address)
+            self:fetch(band(address + self._x, 0xff))
+        end
+    elseif ops == 2 then
+        -- Absolute NOP: fetch both operand bytes, then read the target.
+        local low = self:fetch(self._pc)
+        local high = self:fetch(band(self._pc + 1, 0xffff))
+        self._pc = band(self._pc + 2, 0xffff)
+        self:fetch(low + lshift(high, 8))
+    end
+
     if not self._cycle_mode then
         self.clk = self.clk + ticks * CPU.RP2A03_CC
     end
@@ -1341,7 +1365,8 @@ for _, opcode in ipairs({
     0x8a, 0x9a, 0xaa, 0xa8, 0xba, 0x98,
     0xca, 0x88, 0xe8, 0xc8,
     0x18, 0x38, 0x58, 0x78, 0xb8, 0xd8, 0xf8,
-    0x48, 0x08, 0x68, 0x28, 0x60, 0x40, 0xea, 0xfa, 0xda,
+    0x48, 0x08, 0x68, 0x28, 0x60, 0x40,
+    0x1a, 0x3a, 0x5a, 0x7a, 0xda, 0xea, 0xfa,
     0x02, 0x12, 0x22, 0x32, 0x42, 0x52,
     0x62, 0x72, 0x92, 0xb2, 0xd2, 0xf2
 }) do CPU.IMPLIED_DUMMY_READ[opcode] = true end
