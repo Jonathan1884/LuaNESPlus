@@ -68,6 +68,11 @@ own folder, initializes LuaJIT, opens standard libraries, and runs
 standalone.lua. If assets/app.ico exists, the Windows resource compiler embeds
 it into the executable. The 256x256 PNG is used as an application asset.
 
+The build script also compiles `build/windows-x86/input_backend.c` into
+`vendor\\win32\\LuaNESPlusInput.dll` using the Windows SDK DirectInput 8
+headers and `dinput8.lib` / `dxguid.lib`. This is the native DirectInput
+adapter used by the DirectInput backend; keep this helper DLL beside the app.
+
 The launcher uses the x86 MSVC toolchain and statically links its own CRT
 with /MT. LuaJIT and SDL binaries may still have their own runtime dependency;
 inspect those separately.
@@ -128,6 +133,7 @@ Required baseline:
 | SDL3.dll | Window, renderer and event runtime |
 | SDL3_ttf.dll | Text/font rendering runtime |
 | SDL3_image.dll | PNG loading for Credits and per-game banners |
+| LuaNESPlusInput.dll | Native DirectInput 8 adapter built by build-launcher.bat |
 
 Conditional, depending on the exact prebuilt packages:
 
