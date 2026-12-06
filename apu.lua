@@ -837,6 +837,13 @@ function Triangle:clock_length_counter()
   end
 end
 
+-- Keep the $4015 status query explicit on Triangle instead of relying only
+-- on the inherited Oscillator method. The sequencer state is deliberately
+-- stored in linear_counter_status, never in the reserved method name status.
+function Triangle:status()
+  return self.length_counter ~= nil and self.length_counter.count > 0
+end
+
 function Triangle:sample()
   if self.is_active then
     local sum = self.timer
