@@ -479,7 +479,7 @@ function Gui:stop_game(update_status)
 end
 function Gui:update()
  if not self.core then return end
- local gamepad=(self.p.gamepads and self.prefs.input_backend~="keyboard_mouse") and self.p.gamepads:poll() or nil
+ local gamepad=(self.p.gamepads and self.prefs.input_backend~="keyboard_mouse") and self.p.gamepads:poll(self.prefs.input_backend) or nil
  local ok,err=pcall(function()
   self.core:update_input(gamepad)
   local stepped,step_error=self.core:step()
@@ -556,7 +556,7 @@ function Gui:input_values()
   values["Mouse:"..name]=value
   inputs[#inputs+1]={name="Mouse:"..name,value=value}
  end
- local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
+ local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll(self.prefs.input_backend) or nil
  local gamepad_buttons={"south","east","west","north","back","guide","start","left-stick","right-stick",
   "left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right",
   "left-stick-x-","left-stick-x+","left-stick-y-","left-stick-y+",
