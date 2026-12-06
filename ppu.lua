@@ -97,6 +97,43 @@ RP2C02_CC =
     PPU.SCANLINE_VBLANK,
     PPU.SCANLINE_HDUMMY,
     PPU.RP2C02_CC
+
+local SHORT_FRAME = true
+
+function PPU.configure_timing(region)
+    local pal = region == "PAL"
+    PPU.RP2C02_CC = pal and 5 or 4
+    PPU.RP2C02_HACTIVE = PPU.RP2C02_CC * 256
+    PPU.RP2C02_HBLANK = PPU.RP2C02_CC * 85
+    PPU.RP2C02_HSYNC = PPU.RP2C02_HACTIVE + PPU.RP2C02_HBLANK
+    PPU.RP2C02_VACTIVE = 240
+    PPU.RP2C02_VSLEEP = 1
+    PPU.RP2C02_VINT = pal and 70 or 20
+    PPU.RP2C02_VDUMMY = 1
+    PPU.RP2C02_VBLANK = PPU.RP2C02_VSLEEP + PPU.RP2C02_VINT + PPU.RP2C02_VDUMMY
+    PPU.RP2C02_VSYNC = PPU.RP2C02_VACTIVE + PPU.RP2C02_VBLANK
+    PPU.RP2C02_HVSYNCBOOT = PPU.RP2C02_VACTIVE * PPU.RP2C02_HSYNC + PPU.RP2C02_CC * 312
+    PPU.RP2C02_HVINT = PPU.RP2C02_VINT * PPU.RP2C02_HSYNC
+    PPU.RP2C02_HVSYNC_0 = PPU.RP2C02_VSYNC * PPU.RP2C02_HSYNC
+    PPU.RP2C02_HVSYNC_1 = pal and PPU.RP2C02_HVSYNC_0
+        or (PPU.RP2C02_HVSYNC_0 - PPU.RP2C02_CC)
+    PPU.DUMMY_FRAME = {
+        PPU.RP2C02_HVINT / PPU.RP2C02_CC - PPU.HCLOCK_DUMMY,
+        PPU.RP2C02_HVINT,
+        PPU.RP2C02_HVSYNC_0
+    }
+    PPU.BOOT_FRAME = {
+        PPU.RP2C02_HVSYNCBOOT / PPU.RP2C02_CC - PPU.HCLOCK_BOOT,
+        PPU.RP2C02_HVSYNCBOOT,
+        PPU.RP2C02_HVSYNCBOOT
+    }
+    SHORT_FRAME = not pal
+    HCLOCK_BOOT = PPU.HCLOCK_BOOT
+    HCLOCK_DUMMY = PPU.HCLOCK_DUMMY
+    BOOT_FRAME = PPU.BOOT_FRAME
+    DUMMY_FRAME = PPU.DUMMY_FRAME
+    RP2C02_CC = PPU.RP2C02_CC
+end
 --------------------------------------------------------------------------------------------------------------------
 -- initialization
 local any_show
@@ -1759,7 +1796,7 @@ function PPU:orig_main_loop()
             if self.scanline ~= SCANLINE_VBLANK then
                 local line
                 if self.any_show then
-                    line = (self.scanline ~= 0 or not self.odd_frame) and 341 or 340
+                    line = (not SHORT_FRAME or self.scanline ~= 0 or not self.odd_frame) and 341 or 340
                 else
                     self:update_enabled_flags_edge()
                     line = 341
