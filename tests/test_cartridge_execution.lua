@@ -183,7 +183,7 @@ for i = 1, #exponent_bytes do submapper_bytes[i] = exponent_bytes[i] end
 submapper_bytes[9] = 0x10
 local submapper_ok, submapper_error = pcall(ROM.new,
     { romfile = "submapper.nes" }, CPU:new({ loglevel = 0 }), exponent_ppu,
-    "submapper.nes", submapper_bytes, "NES\\x1a" .. string.rep("\\0", 12))
+    "submapper.nes", submapper_bytes, "NES\x1a" .. string.rep("\0", 12))
 assert(not submapper_ok and tostring(submapper_error):find("submapper 1", 1, true),
     "unsupported NES 2.0 submappers must fail clearly")
 
