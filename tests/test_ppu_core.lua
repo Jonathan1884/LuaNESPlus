@@ -98,7 +98,8 @@ eq(nametable_ppu.nmt_ref[0][0], 0x66, "nametable write without LUT tracking")
 
 -- A12 monitoring must install the instance method, not a nil global.
 local a12_signals = 0
-local monitor = {
+local monitor
+monitor = {
     a12_signaled = function(self, clock)
         eq(self, monitor, "A12 callback receiver")
         eq(clock, 1234, "A12 callback clock")
