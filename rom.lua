@@ -38,7 +38,22 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
         local header_size = 16
         prg_count, chr_count, wrk_count = self:parse_header({ unpack(bytes, idx + 1, idx + header_size) }, str)
         idx = header_size
+        if self.trainer then
+            if #bytes < idx + 512 then
+                error("EOF in 512-byte cartridge trainer")
+            end
+            idx = idx + 512
+        end
     end
+    if self.mapper == 0 then
+        if prg_count ~= 1 and prg_count ~= 2 then
+            error("NROM requires exactly one or two 16 KiB PRG banks")
+        end
+        if chr_count > 1 then
+            error("NROM supports one 8 KiB CHR-ROM bank or CHR-RAM")
+        end
+    end
+
     self.prg_banks = {}
     do
         local prg_bank_size = 0x4000
@@ -95,9 +110,21 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
 end
 
 function ROM:init()
+    -- NROM boards expose writable 8 KiB PRG-RAM at $6000-$7FFF.
+    -- Other mapper implementations configure their own RAM protection.
+    if self.mapper == 0 then
+        self.wrk_writable = true
+    end
 end
 
 function ROM:reset()
+    if self.wrk_readable and self.wrk then
+        self.cpu:add_mappings(
+            range(0x6000, 0x7fff),
+            bind(self.peek_6000, self),
+            bind(self.poke_6000, self)
+        )
+    end
     self.cpu:add_mappings(range(0x8000, 0xffff), UTILS.tGetter(self.prg_ref), CPU.UNDEFINED)
 end
 
@@ -152,9 +179,15 @@ function ROM.load(conf, cpu, ppu)
     end
     local path, basename, extension = string.match(filename, "(.-)([^\\]-([^\\%.]+))$")
 
-    local inp = assert(io.open(filename, "rb"))
+    local inp, open_error = io.open(filename, "rb")
+    if not inp then
+        error(string.format("Unable to open ROM '%s': %s", filename, tostring(open_error)), 2)
+    end
     local str = inp:read("*all")
     assert(inp:close())
+    if #str < 16 then
+        error("ROM is shorter than the required 16-byte iNES header", 2)
+    end
     local blob = {}
     for i = 1, str:len() do
         blob[i] = str:byte(i, i)
@@ -186,9 +219,7 @@ function ROM:parse_header(buf, str)
     if header.check ~= "NES\x1a" then
         error "Missing 'NES' constant in header"
     end
-    if header.trainer then
-        error "trainer not supported"
-    end
+    self.trainer = header.trainer
     if header.VS then
         error "VS cart not supported"
     end
