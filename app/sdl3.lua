@@ -279,7 +279,7 @@ function M:open_credits()
   window=win,renderer=renderer,id=tonumber(self.sdl.SDL_GetWindowID(win)),
   textures={},rules={},scroll=0,content_height=0
  }
- local fonts={body=self.font,heading2=nil,heading1=nil}
+ local fonts={heading2=nil,heading1=nil}
  fonts.heading2=self.ttf.TTF_OpenFont(self.font_path,22)
  fonts.heading1=self.ttf.TTF_OpenFont(self.font_path,27)
  if fonts.heading1 then credits.extra_fonts=credits.extra_fonts or {}; credits.extra_fonts[#credits.extra_fonts+1]=fonts.heading1 end
@@ -377,7 +377,6 @@ function M:open_credits()
    for _,run in ipairs(runs) do
     local style=run.style
     if heading_marks and style%2==0 then style=style+base_style end
-    local token_buffer={}
     for token in run.text:gmatch("%S+%s*") do
      self.ttf.TTF_SetFontStyle(font,style)
      local tw,th=ffi.new("int[1]"),ffi.new("int[1]")
