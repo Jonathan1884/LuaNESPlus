@@ -30,8 +30,9 @@ Install:
 3. **Windows Resource Compiler (rc.exe)** from the Windows SDK; needed only
    when embedding the optional app icon.
 4. **PowerShell 5.1 or later**.
-5. **32-bit SDL3 runtime** and **32-bit SDL_ttf 3.x runtime** from official
-   SDL releases. Use a matching SDL3/SDL_ttf release pair.
+5. **32-bit SDL3 runtime**, **32-bit SDL_ttf 3.x runtime**, and
+   **32-bit SDL_image 3.x runtime** from official SDL releases. Use matching
+   SDL3, SDL_ttf, and SDL_image release versions.
 6. Font files listed in assets/fonts/README.md. At minimum,
    NotoSans-Regular.ttf is required by the current UI. Add the CJK and Arabic
    fallback files for full language coverage.
@@ -125,6 +126,7 @@ Required baseline:
 | lua51.dll | LuaJIT 2.1 runtime; keep this exact filename |
 | SDL3.dll | Window, renderer and event runtime |
 | SDL3_ttf.dll | Text/font rendering runtime |
+| SDL3_image.dll | PNG loading for the Credits banner |
 
 Conditional, depending on the exact prebuilt packages:
 
