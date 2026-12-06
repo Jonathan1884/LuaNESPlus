@@ -123,7 +123,7 @@ function M:step()
   local samples=self.nes.cpu.apu:take_output()
   if #samples>0 then
    local bytes=M.audio_to_f32(samples,self.audio_state,1)
-   local queued,queue_error=self.platform:queue_audio(bytes,#samples)
+   local queued,queue_error=self.platform:queue_audio(bytes,#samples,self.prefs.volume)
    if not queued then self.audio_enabled=false; self.audio_error=queue_error end
   end
  end
