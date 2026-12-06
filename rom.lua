@@ -196,7 +196,7 @@ function ROM.load(conf, cpu, ppu)
     local mapper = bor(rshift(blob[7], 4), band(blob[8], 0xf0))
     local is_nes2 = band(blob[8], 0x0c) == 0x08
     if is_nes2 then
-        mapper = bor(mapper, lshift(band(blob[8], 0x0f), 8))
+        mapper = bor(mapper, lshift(band(blob[9], 0x0f), 8))
     end
 
     local klass = ROM.MAPPER_DB[mapper]
@@ -242,7 +242,7 @@ function ROM:parse_header(buf, str)
     local prg_banks, chr_banks, ram_size
 
     if is_nes2 then
-        mapper = bor(mapper, lshift(band(buf[8], 0x0f), 8))
+        mapper = bor(mapper, lshift(band(buf[9], 0x0f), 8))
         submapper = rshift(buf[9], 4)
         local prg_msb = band(buf[10], 0x0f)
         local chr_msb = rshift(buf[10], 4)
