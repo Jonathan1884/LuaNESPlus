@@ -1,0 +1,87 @@
+-- Standalone frontend adapter for the existing NES core.
+-- One call to step() advances one emulated frame and presents the PPU output.
+local ffi=require("ffi")
+local NES=require("nes")
+local M={}
+local WIDTH,HEIGHT=256,240
+local PIXELS=WIDTH*HEIGHT
+local BUTTONS={
+ a=Pad.A,b=Pad.B,select=Pad.SELECT,start=Pad.START,
+ up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
+}
+local GAMEPAD_DEFAULT={
+ a="south",b="east",select="back",start="start",
+ up="dpad-up",down="dpad-down",left="dpad-left",right="dpad-right"
+}
+local function clamp(v)
+ v=tonumber(v) or 0
+ if v<0 then return 0 elseif v>255 then return 255 end
+ return math.floor(v)
+end
+local function color_key(rgb)
+ return tostring(clamp(rgb[1]))..":"..tostring(clamp(rgb[2]))..":"..tostring(clamp(rgb[3]))
+end
+function M.frame_to_indexed(ppu)
+ local output=ppu.output_pixels
+ local default=ppu.palette[16] or ppu.palette[1]
+ local colors,lookup={},{}
+ local bytes=ffi.new("unsigned char[?]",PIXELS)
+ for i=1,PIXELS do
+  local rgb=output[i] or default
+  if type(rgb)~="table" then return nil,nil,"PPU produced an invalid RGB pixel at "..i end
+  local key=color_key(rgb)
+  local index=lookup[key]
+  if index==nil then
+   index=#colors
+   if index>=256 then return nil,nil,"PPU frame contains more than 256 unique colors" end
+   lookup[key]=index
+   colors[index+1]={clamp(rgb[1]),clamp(rgb[2]),clamp(rgb[3])}
+  end
+  bytes[i-1]=index
+ end
+ return ffi.string(bytes,PIXELS),colors
+end
+function M.new(path,platform,prefs)
+ if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
+ local nes=NES:new({file=path,loglevel=0})
+ nes:reset()
+ return setmetatable({
+  nes=nes,platform=platform,prefs=prefs or {},keys={},closed=false,
+  frames=0,game_path=path
+ },{__index=M})
+end
+function M:set_key(name,down)
+ if type(name)=="string" then self.keys[name]=not not down end
+end
+function M:update_input(gamepad)
+ local pad=self.nes.pads
+ for name,button in pairs(BUTTONS) do
+  local binding=self.prefs.bindings and self.prefs.bindings[name] or ""
+  local pressed=self.keys[binding] or false
+  if gamepad and gamepad.buttons then
+   if binding:sub(1,8)=="Gamepad:" then
+    pressed=gamepad.buttons[binding:sub(9)] or false
+   elseif self.prefs.input_backend~="keyboard_mouse" then
+    pressed=pressed or gamepad.buttons[GAMEPAD_DEFAULT[name]] or false
+   end
+  end
+  if pressed then pad:keydown(1,button) else pad:keyup(1,button) end
+ end
+end
+function M:step()
+ if self.closed then return nil,"Emulator is closed" end
+ self.nes:run_once()
+ local pixels,palette,why=M.frame_to_indexed(self.nes.cpu.ppu)
+ if not pixels then return nil,why end
+ local ok,err=self.platform:present_indexed_frame(pixels,WIDTH,HEIGHT,palette)
+ if not ok then return nil,err end
+ self.frames=self.frames+1
+ return true
+end
+function M:shutdown()
+ if self.closed then return end
+ self.closed=true
+ if self.nes and self.nes.rom then pcall(self.nes.rom.save_battery,self.nes.rom) end
+ self.nes=nil
+end
+return M

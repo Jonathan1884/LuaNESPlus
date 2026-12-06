@@ -6,6 +6,7 @@ local Settings=require("app.settings")
 local UI=require("app.ui_state")
 local FS=require("app.fs_windows")
 local Metadata=require("app.rom_metadata")
+local Emulator=require("app.emulator")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
@@ -160,7 +161,7 @@ function Gui:toolbar()
   {x=14,w=78,t="Open",fn=function() self.status="ROM opening will be connected to the emulator core in a later phase." end},
   {x=96,w=86,t="Refresh",fn=function() self:scan() end},
   {x=184,w=78,t="Play",fn=function() if self.selected then self:launch_game(self.selected) else self.status="Select a game first." end end},
-  {x=264,w=92,t="Stop",fn=function() self.status="No game is running." end},
+  {x=264,w=92,t="Stop",fn=function() self:stop_game() end},
   {x=372,w=110,t="Settings",fn=function() if self.page=="Settings" then self.page="Games" else self.page="Settings"; self.settings_page="Emulation" end; self.open_dropdown=nil end},
   {x=490,w=118,t="Graphics",fn=function() if self.page=="Settings" and self.settings_page=="Graphics" then self.page="Games" else self.page="Settings"; self.settings_page="Graphics" end; self.open_dropdown=nil end},
   {x=616,w=142,t="Controllers",fn=function() if self.page=="Controllers" then self.page="Games" else self.page="Controllers" end; self.open_dropdown=nil end},
@@ -231,7 +232,7 @@ function Gui:draw_settings()
    self.prefs.execution_mode=v
    if jit then if v=="jit" then jit.on() else jit.off() end end
   end)
-  self:label(250,250,"JIT is used by the frontend Lua runtime; NES CPU emulation settings will appear when the core is connected.",C.muted)
+  self:label(250,250,"Launched cartridges use the 2A03 CPU core and its 256-entry opcode dispatch, including unofficial opcodes. Cycle and interrupt accuracy still need ROM-suite validation.",C.muted)
  elseif self.settings_page=="Audio" then
   self:dropdown(250,170,300,"Audio backend",self.prefs.audio_backend,{"sdl","openal"},function(v) self.prefs.audio_backend=v end)
   self:dropdown(580,170,300,"Sample rate",tostring(self.prefs.audio_rate).." Hz",{"44100","48000"},function(v) self.prefs.audio_rate=tonumber(v) end)
@@ -298,11 +299,38 @@ function Gui:draw_controllers()
  self:label(28,688,self.status,C.muted)
 end
 function Gui:launch_game(game)
- if self.core and self.core.load_rom then
-  local ok,err=self.core:load_rom(game.path,game.member)
-  if not ok then self.status=tostring(err or "Unable to load ROM") else self.status="Launching "..game.title end
- else
-  self.status="Double-click detected: "..game.title..". ROM execution will be connected when the NES core is integrated."
+ if not game or type(game.path)~="string" then self.status="No valid cartridge selected."; return end
+ if game.member then self.status="This archive entry must be extracted before it can be launched."; return end
+ self:stop_game(false)
+ local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs)
+ if not ok then
+  self.core=nil
+  self.status="Could not start "..tostring(game.title)..": "..tostring(core_or_error)
+  return
+ end
+ self.core=core_or_error
+ self.running_game=game
+ self.status="Running: "..tostring(game.title)
+end
+function Gui:stop_game(update_status)
+ if self.core then
+  pcall(self.core.shutdown,self.core)
+  self.core=nil
+ end
+ self.running_game=nil
+ if update_status~=false then self.status="Emulation stopped." end
+end
+function Gui:update()
+ if not self.core then return end
+ local gamepad=(self.p.gamepads and self.prefs.input_backend~="keyboard_mouse") and self.p.gamepads:poll() or nil
+ local ok,err=pcall(function()
+  self.core:update_input(gamepad)
+  local stepped,step_error=self.core:step()
+  if not stepped then error(step_error or "Frame execution failed") end
+ end)
+ if not ok then
+  self:stop_game(false)
+  self.status="Emulation stopped after an error: "..tostring(err)
  end
 end
 function Gui:draw_input_editor()
@@ -380,6 +408,13 @@ function Gui:handle(e)
    local h=self.hits[i]
    if e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then h.fn(e); break end
   end
+ elseif e.type=="key_down" or e.type=="key_up" then
+  if self.core then self.core:set_key(e.name,e.type=="key_down") end
+  if e.type=="key_down" and self.capture and self.prefs.input_backend=="keyboard_mouse" then
+   self.prefs.bindings[self.capture]=e.name; self.capture=nil; self:save(); self.status="Mapping saved."
+  end
+ elseif e.type=="game_window_closed" then
+  self:stop_game()
  elseif e.type=="mouse_right" then
   for i=#self.hits,1,-1 do
    local h=self.hits[i]
@@ -393,8 +428,6 @@ function Gui:handle(e)
  elseif e.type=="mouse_move" and self.mouse_down and self.slider and self.slider_drag then
   local s=self.slider
   self.prefs.volume=clamp((e.x-s.x)/s.w,0,1)
- elseif e.type=="key" and self.capture and self.prefs.input_backend=="keyboard_mouse" then
-  self.prefs.bindings[self.capture]=e.name; self.capture=nil; self:save(); self.status="Mapping saved."
  end
  return true
 end

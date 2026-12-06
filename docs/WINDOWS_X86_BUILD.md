@@ -11,8 +11,10 @@ The pipeline builds a small native Windows GUI-subsystem launcher,
 LuaNESPlus.exe, linked to the 32-bit LuaJIT import library. The LuaJIT runtime,
 SDL3, SDL_ttf, Lua modules and assets remain separate files beside it. It is
 therefore a real native .exe entry point, but **not a self-contained single-file
-application** and not an installer. The GUI has a Dolphin-inspired library table and SDL gamepad discovery, but ROM
-launching and emulator video/audio integration are not complete.
+application** and not an installer. The GUI has a Dolphin-inspired library table and SDL gamepad discovery. Raw supported
+NTSC iNES cartridges can be launched from the library; the NES core advances and
+presents its PPU framebuffer through the selected game renderer. Audio output,
+archive-member launching and broader compatibility validation remain incomplete.
 
 ## Toolchain and dependencies
 
@@ -199,9 +201,10 @@ settings. Version-specific shader source assets are in `assets/shaders/`;
 equivalent source is embedded by the runtime so it does not rely on the
 working directory.
 
-The core integration boundary remains: the NES core/PPU must call
-`platform:present_indexed_frame(pixel_bytes, width, height, palette)` with
-one palette-index byte per pixel and an RGB palette table. ROM execution and
-the PPU frame producer are not yet connected to the standalone main loop.
-Vulkan and Direct3D remain unimplemented. No Windows x86 runtime test or
-hardware compatibility test has been performed for these renderer paths.
+The frontend adapter in `app/emulator.lua` now advances `NES:run_once()`,
+compacts the PPU's RGB framebuffer into palette-index bytes, and calls
+`platform:present_indexed_frame(pixel_bytes, width, height, palette)` once per
+emulated frame. The standalone loop polls keyboard/gamepad input and advances
+the active core. Vulkan and Direct3D remain unimplemented. No Windows x86
+runtime test or hardware compatibility test has been performed for these
+renderer paths.

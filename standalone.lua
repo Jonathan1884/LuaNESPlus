@@ -19,7 +19,9 @@ while running do
   running=gui:handle(event)
   event=platform:poll()
  end
+ gui:update()
  gui:draw()
  platform.sdl.SDL_Delay(16)
 end
+gui:stop_game(false)
 platform:shutdown()
