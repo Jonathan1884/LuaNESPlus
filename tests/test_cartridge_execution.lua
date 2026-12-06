@@ -161,6 +161,32 @@ local exponent_rom = ROM:new({ romfile = "exponent.nes" }, exponent_cpu, exponen
     "exponent.nes", exponent_bytes, "NES\x1a" .. string.rep("\0", 12))
 eq(exponent_rom.prg_rom_size, 0x4000, "NES 2.0 exponent-form PRG size")
 
+-- The extended mapper ID lives in the low nibble of NES 2.0 header byte 8.
+local mapper_header = {
+    0x4e, 0x45, 0x53, 0x1a, 0x01, 0x00, 0x00, 0x08,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+}
+local mapper_path = os.tmpname()
+local mapper_file = assert(io.open(mapper_path, "wb"))
+assert(mapper_file:write(string.char(unpack(mapper_header))))
+assert(mapper_file:close())
+local mapper_ok, mapper_error = pcall(ROM.load,
+    { romfile = mapper_path }, CPU:new({ loglevel = 0 }), exponent_ppu)
+os.remove(mapper_path)
+assert(not mapper_ok and tostring(mapper_error):find("0x100", 1, true),
+    "NES 2.0 extended mapper bits must be decoded before mapper lookup")
+
+-- Nonzero submappers are rejected explicitly until mapper-specific variants
+-- have dedicated implementations.
+local submapper_bytes = {}
+for i = 1, #exponent_bytes do submapper_bytes[i] = exponent_bytes[i] end
+submapper_bytes[9] = 0x10
+local submapper_ok, submapper_error = pcall(ROM.new,
+    { romfile = "submapper.nes" }, CPU:new({ loglevel = 0 }), exponent_ppu,
+    "submapper.nes", submapper_bytes, "NES\x1a" .. string.rep("\0", 12))
+assert(not submapper_ok and tostring(submapper_error):find("submapper 1", 1, true),
+    "unsupported NES 2.0 submappers must fail clearly")
+
 
 local chr_cpu, chr_rom = make_cartridge(1, 1, false)
 eq(chr_rom.chr_ram, false, "CHR-ROM cartridge flag")

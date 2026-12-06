@@ -66,14 +66,34 @@ function Gui:fit(s,maxw)
  end
  return s..ellipsis
 end
+function Gui:line_count(s,maxw)
+ if not self.p.text_width then return 1 end
+ local count=0
+ for paragraph in (tostring(s).."\n"):gmatch("(.-)\n") do
+  local line=""
+  for word in paragraph:gmatch("%S+") do
+   local candidate=line=="" and word or (line.." "..word)
+   if line~="" and self.p:text_width(candidate)>maxw then
+    count=count+1
+    line=word
+   else
+    line=candidate
+   end
+  end
+  count=count+1
+ end
+ return math.max(1,count)
+end
 function Gui:hit(x,y,w,h,fn)
  self.hits[#self.hits+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
 function Gui:button(x,y,w,h,s,fn,active,quiet)
  if self.p.text_width then w=math.max(w,math.min(self.p:text_width(tostring(s))+24,1120-x-12)) end
+ local lines=self:line_count(s,w-20)
+ h=math.max(h,lines*22+8)
  local fill=active and C.blue or (quiet and C.toolbar or C.white)
  self.p:rounded_rect(x,y,w,h,4,fill,active and fill or C.line)
- self:label(x+10,y+math.floor((h-18)/2),self:fit(s,w-20),active and C.white or C.ink,nil,w-20)
+ self:label(x+10,y+math.floor((h-lines*22)/2),s,active and C.white or C.ink,nil,w-20)
  self:hit(x,y,w,h,fn)
 end
 function Gui:dropdown(x,y,w,label,value,choices,apply)
@@ -87,14 +107,16 @@ function Gui:dropdown(x,y,w,label,value,choices,apply)
  w=math.max(w,math.min(needed,1120-x-12))
  self:label(x,y,label,C.muted,nil,w)
  local top=y+23
- self.p:rounded_rect(x,top,w,36,4,C.white,C.line)
- self:label(x+10,top+9,self:fit(value,w-42),C.ink,nil,w-42)
+ local value_lines=self:line_count(value,w-42)
+ local height=math.max(36,value_lines*22+12)
+ self.p:rounded_rect(x,top,w,height,4,C.white,C.line)
+ self:label(x+10,top+math.floor((height-value_lines*22)/2),value,C.ink,nil,w-42)
  self:label(x+w-22,top+8,"▾",C.muted)
- self:hit(x,top,w,36,function()
+ self:hit(x,top,w,height,function()
   if self.open_dropdown and self.open_dropdown.label==label then
    self.open_dropdown=nil
   else
-   self.open_dropdown={label=label,x=x,y=top,w=w,choices=choices,apply=apply,offset=0}
+   self.open_dropdown={label=label,x=x,y=top,w=w,height=height,choices=choices,apply=apply,offset=0}
   end
  end)
 end
@@ -104,7 +126,7 @@ function Gui:draw_dropdown_overlay()
  local count=#open.choices
  local visible=math.min(count,6)
  local maxh=math.max(32,visible*32)
- local top=open.y+36
+ local top=open.y+(open.height or 36)
  if top+maxh>748 then top=open.y-maxh end
  open.top=top
  self.p:rounded_rect(open.x,top,open.w,maxh,3,C.white,C.line)
@@ -260,7 +282,7 @@ function Gui:draw_settings()
   self:dropdown(250,170,300,"Execution Engine",engine_labels[self.prefs.execution_mode] or "JIT Recompiler",engine_choices,function(item)
    self.prefs.execution_mode=item.value
    self:save()
-   self.status="Execution engine set to "..engine_labels[item.value].."."
+   self.status="Execution engine set to "..engine_labels[item.value]..". It is applied the next time a cartridge starts."
   end)
   self:dropdown(580,170,300,"Region Override",self.prefs.region_override or "Auto",{"Auto","NTSC","PAL","Dendy"},function(v) self.prefs.region_override=v end)
  elseif self.settings_page=="CPU" then
@@ -428,7 +450,7 @@ function Gui:draw_video_warning()
  self:button(x+250,y+156,116,36,"Cancel",function() self.video_warning=false end,false,true)
  self:button(x+378,y+156,122,36,"Use",function()
   self.video_warning=false
-  self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1 (GLSL 1.20)"})
+  self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1"})
  end,true)
 end
 function Gui:draw_jit_cache_warning()
