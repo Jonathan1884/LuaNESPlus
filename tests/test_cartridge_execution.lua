@@ -176,17 +176,42 @@ os.remove(mapper_path)
 assert(not mapper_ok and tostring(mapper_error):find("0x100", 1, true),
     "NES 2.0 extended mapper bits must be decoded before mapper lookup")
 
--- Nonzero submappers are rejected explicitly until mapper-specific variants
--- have dedicated implementations.
-local submapper_bytes = {}
-for i = 1, #exponent_bytes do submapper_bytes[i] = exponent_bytes[i] end
-submapper_bytes[9] = 0x10
-local submapper_ok, submapper_error = pcall(ROM.new,
-    { romfile = "submapper.nes" }, CPU:new({ loglevel = 0 }), exponent_ppu,
-    "submapper.nes", submapper_bytes, "NES\x1a" .. string.rep("\0", 12))
-assert(not submapper_ok and tostring(submapper_error):find("submapper 1", 1, true),
-    "unsupported NES 2.0 submappers must fail clearly")
+-- NES 2.0 mapper 1 submapper 5 is fixed 32 KiB PRG (no MMC1 banking).
+local function make_nes2_header(mapper, submapper, prg_banks, chr_banks)
+    return {
+        0x4e, 0x45, 0x53, 0x1a, prg_banks, chr_banks or 0,
+        mapper % 16 * 16,
+        0x08 + math.floor(mapper / 16) * 16,
+        (submapper or 0) * 16 + math.floor(mapper / 256),
+        0x00, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00
+    }
+end
+local fixed_header = make_nes2_header(1, 5, 2, 0)
+local fixed_bytes = {}
+for i = 1, 16 do fixed_bytes[i] = fixed_header[i] end
+for bank = 1, 2 do
+    for i = 1, 0x4000 do fixed_bytes[16 + (bank - 1) * 0x4000 + i] = bank * 0x11 end
+end
+local fixed_rom = ROM:new({ romfile = "fixed-mmc1.nes" }, CPU:new({ loglevel = 0 }),
+    exponent_ppu, "fixed-mmc1.nes", fixed_bytes, "NES\x1a" .. string.rep("\0", 12))
+fixed_rom:reset()
+eq(fixed_rom.submapper, 5, "MMC1 fixed-PRG submapper")
+eq(fixed_rom.prg_ref[0x8001], 0x11, "MMC1 submapper 5 lower fixed bank")
+eq(fixed_rom.prg_ref[0xc001], 0x22, "MMC1 submapper 5 upper fixed bank")
 
+-- Mapper 2 submapper 2 applies the UxROM ROM/data bus AND conflict.
+local ux_header = make_nes2_header(2, 2, 3, 0)
+local ux_bytes = {}
+for i = 1, 16 do ux_bytes[i] = ux_header[i] end
+for bank = 1, 3 do
+    for i = 1, 0x4000 do ux_bytes[16 + (bank - 1) * 0x4000 + i] = bank == 1 and 0x03 or bank * 0x11 end
+end
+local ux_cpu = CPU:new({ loglevel = 0 })
+local ux_rom = ROM:new({ romfile = "uxrom.nes" }, ux_cpu, exponent_ppu,
+    "uxrom.nes", ux_bytes, "NES\x1a" .. string.rep("\0", 12))
+ux_rom:reset()
+ux_cpu:store(0x8000, 0x02) -- ROM byte $03 AND write $02 selects the third PRG bank.
+eq(ux_rom.prg_ref[0x8001], 0x33, "UxROM submapper 2 bus-conflict bank selection")
 
 local chr_cpu, chr_rom = make_cartridge(1, 1, false)
 eq(chr_rom.chr_ram, false, "CHR-ROM cartridge flag")
