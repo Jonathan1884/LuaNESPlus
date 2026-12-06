@@ -11,6 +11,8 @@ local Metadata=require("app.rom_metadata")
 local Emulator=require("app.emulator")
 local Profiles=require("app.game_profiles")
 local GameProperties=require("app.game_properties")
+local Profiles=require("app.game_profiles")
+local GameProperties=require("app.game_properties")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
@@ -172,8 +174,7 @@ function Gui:scan()
   local game
   if meta then
    meta=Metadata.resolve(meta,db,auto_title)
-   game={title=meta.title,auto_title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,
-    region=meta.region,crc32=meta.crc32,format=meta.format}
+   game={title=meta.title,auto_title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,region=meta.region,crc32=meta.crc32,format=meta.format}
   else
    game={title=auto_title,auto_title=auto_title,path=entry.path,member=entry.member,kind=entry.kind,region="Unknown"}
   end
