@@ -558,22 +558,25 @@ function Gui:input_values()
   inputs[#inputs+1]={name=key,value=value}
  end
  local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
- if state then
-  for name,pressed in pairs(state.buttons or {}) do
-   local key="Gamepad:"..name
-   local value=pressed and 1 or 0
-   values[key]=value
-   inputs[#inputs+1]={name=key,value=value}
-  end
-  for name,axis in pairs(state.axes or {}) do
-   local positive="Axis:"..name.."+"
-   local negative="Axis:"..name.."-"
-   local value=tonumber(axis) or 0
-   values[positive]=math.max(0,value)
-   values[negative]=math.max(0,-value)
-   inputs[#inputs+1]={name=positive,value=values[positive]}
-   if name~="left_trigger" and name~="right_trigger" then inputs[#inputs+1]={name=negative,value=values[negative]} end
-  end
+ local gamepad_buttons={"south","east","west","north","back","guide","start","left-stick","right-stick",
+  "left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right",
+  "left-stick-x-","left-stick-x+","left-stick-y-","left-stick-y+",
+  "right-stick-x-","right-stick-x+","right-stick-y-","right-stick-y+","left-trigger","right-trigger"}
+ for _,name in ipairs(gamepad_buttons) do
+  local value=state and state.buttons and state.buttons[name] and 1 or 0
+  local key="Gamepad:"..name
+  values[key]=value
+  inputs[#inputs+1]={name=key,value=value}
+ end
+ local axes={"left_x","left_y","right_x","right_y","left_trigger","right_trigger"}
+ for _,name in ipairs(axes) do
+  local axis=state and state.axes and tonumber(state.axes[name]) or 0
+  local positive="Axis:"..name.."+"
+  local negative="Axis:"..name.."-"
+  values[positive]=math.max(0,axis)
+  values[negative]=math.max(0,-axis)
+  inputs[#inputs+1]={name=positive,value=values[positive]}
+  if name~="left_trigger" and name~="right_trigger" then inputs[#inputs+1]={name=negative,value=values[negative]} end
  end
  table.sort(inputs,function(a,b) return a.name<b.name end)
  return inputs
