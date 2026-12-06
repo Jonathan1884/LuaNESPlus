@@ -187,7 +187,7 @@ function M.new(platform,options)
   palette_lut=ffi.new("uint8_t[1024]"),source_buffer=nil,rgba_buffer=nil,pixel_capacity=0,
   game_window=nil,game_window_id=nil,gl_context=nil,gl_texture=ffi.new("unsigned int[1]"),
   gl_vao=ffi.new("unsigned int[1]"),gl_vbo=ffi.new("unsigned int[1]"),palette_key=nil,
-  glsl=backend~="opengl_21" or options.glsl==true},{__index=M})
+  glsl=backend~="opengl_21" or options.glsl~=false},{__index=M})
  return self
 end
 function M:ensure_window()
