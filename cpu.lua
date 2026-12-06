@@ -488,7 +488,7 @@ end
 ------ stack management ------
 function CPU:push8(data)
     local sp = self._sp
-    self.ram[0x0100 + sp] = band(data, 0xff)
+    self:store(0x0100 + sp, data)
     self._sp = band(sp - 1, 0xff)
 end
 
@@ -500,7 +500,7 @@ end
 
 function CPU:pull8()
     self._sp = band(self._sp + 1, 0xff)
-    return self.ram[0x0100 + self._sp]
+    return self:fetch(0x0100 + self._sp)
 end
 
 function CPU:pull16()
