@@ -93,6 +93,7 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
 
     self.wrk_readable = wrk_count > 0
     self.wrk_writable = false
+    self.wrk_size = wrk_count
     self.wrk =
         wrk_count > 0 and
         UTILS.fill({}, 0, 0x1fff) or
@@ -107,7 +108,7 @@ end
 function ROM:init()
     -- NROM boards expose writable 8 KiB PRG-RAM at $6000-$7FFF.
     -- Other mapper implementations configure their own RAM protection.
-    if self.mapper == 0 then
+    if self.mapper == 0 and self.wrk then
         self.wrk_writable = true
     end
 end
@@ -124,12 +125,17 @@ function ROM:reset()
 end
 
 function ROM:peek_6000(addr)
-    return self.wrk_readable and self.wrk[addr - 0x6000] or rshift(addr, 8)
+    local offset = addr - 0x6000
+    if self.wrk_readable and self.wrk and offset < self.wrk_size then
+        return self.wrk[offset]
+    end
+    return rshift(addr, 8)
 end
 
 function ROM:poke_6000(addr, data)
-    if self.wrk_writable then
-        self.wrk[addr - 0x6000] = data
+    local offset = addr - 0x6000
+    if self.wrk_writable and self.wrk and offset < self.wrk_size then
+        self.wrk[offset] = data
     end
 end
 
@@ -188,6 +194,10 @@ function ROM.load(conf, cpu, ppu)
         blob[i] = str:byte(i, i)
     end
     local mapper = bor(rshift(blob[7], 4), band(blob[8], 0xf0))
+    local is_nes2 = band(blob[8], 0x0c) == 0x08
+    if is_nes2 then
+        mapper = bor(mapper, lshift(band(blob[9], 0x0f), 8))
+    end
 
     local klass = ROM.MAPPER_DB[mapper]
     if not klass then
@@ -196,48 +206,111 @@ function ROM.load(conf, cpu, ppu)
     return klass:new(conf, cpu, ppu, basename, blob, str)
 end
 
+local function nes2_ram_size(shift)
+    if shift == 0 then
+        return 0
+    end
+    return 64 * (2 ^ shift)
+end
+
+local function nes2_rom_size(lsb, msb, unit, label)
+    local bytes
+    if msb == 0x0f then
+        local exponent = math.floor(lsb / 4)
+        local multiplier = (lsb % 4) * 2 + 1
+        bytes = (2 ^ exponent) * multiplier
+    else
+        bytes = ((msb * 256) + lsb) * unit
+    end
+    if bytes > 0x40000000 or bytes % unit ~= 0 then
+        error("Unsupported NES 2.0 " .. label .. " ROM size encoding")
+    end
+    return bytes / unit, bytes
+end
+
 function ROM:parse_header(buf, str)
     if #buf < 16 then
         error "Missing 16-byte header"
     end
-    local header = {
-        check = str:sub(1, 4),
-        trainer = nthBitIsSet(buf[7], 2),
-        VS = nthBitIsSet(buf[8], 0),
-        PAL = nthBitIsSet(buf[10], 0),
-        prg_pages = buf[5],
-        chr_pages = buf[6],
-        battery = nthBitIsSet(buf[7], 1),
-        mapper = bor(rshift(buf[7], 4), band(buf[8], 0xf0)),
-        mapping = not nthBitIsSet(buf[7], 0) and "horizontal" or "vertical"
-    }
-    if header.check ~= "NES\x1a" then
+    if str:sub(1, 4) ~= "NES\x1a" then
         error "Missing 'NES' constant in header"
     end
-    -- NES 2.0 extends the mapper and ROM-size fields. Until those fields are
-    -- decoded, reject it rather than accidentally treating it as iNES 1.0.
-    if band(buf[8], 0x0c) == 0x08 then
-        error "NES 2.0 headers are not supported yet"
-    end
-    self.trainer = header.trainer
-    if header.VS then
-        error "VS cart not supported"
-    end
-    if header.PAL then
-        error "PAL not supported"
+
+    local is_nes2 = band(buf[8], 0x0c) == 0x08
+    local mapper = bor(rshift(buf[7], 4), band(buf[8], 0xf0))
+    local submapper = 0
+    local prg_banks, chr_banks, ram_size
+
+    if is_nes2 then
+        mapper = bor(mapper, lshift(band(buf[9], 0x0f), 8))
+        submapper = rshift(buf[9], 4)
+        local prg_msb = band(buf[10], 0x0f)
+        local chr_msb = rshift(buf[10], 4)
+        prg_banks = nes2_rom_size(buf[5], prg_msb, 0x4000, "PRG")
+        chr_banks = nes2_rom_size(buf[6], chr_msb, 0x2000, "CHR")
+
+        local prg_volatile = nes2_ram_size(band(buf[11], 0x0f))
+        local prg_nonvolatile = nes2_ram_size(rshift(buf[11], 4))
+        local chr_volatile = nes2_ram_size(band(buf[12], 0x0f))
+        local chr_nonvolatile = nes2_ram_size(rshift(buf[12], 4))
+        ram_size = prg_volatile + prg_nonvolatile
+        self.chr_ram_size = chr_volatile + chr_nonvolatile
+        self.prg_ram_volatile_size = prg_volatile
+        self.prg_ram_nonvolatile_size = prg_nonvolatile
+        self.chr_ram_volatile_size = chr_volatile
+        self.chr_ram_nonvolatile_size = chr_nonvolatile
+        local timing = band(buf[13], 0x03)
+        self.region = ({ "NTSC", "PAL", "Multi-region", "Dendy" })[timing + 1]
+        self.nes2 = true
+        self.submapper = submapper
+    else
+        -- iNES 1.0 uses 16 KiB PRG and 8 KiB CHR units.
+        prg_banks = buf[5]
+        chr_banks = buf[6]
+        ram_size = math.max(1, buf[9]) * 0x2000
+        self.chr_ram_size = 0x2000
+        self.region = nthBitIsSet(buf[10], 0) and "PAL" or "NTSC"
+        self.nes2 = false
+        self.submapper = 0
     end
 
-    local prg_banks = buf[5] -- program page count
-    local chr_banks = buf[6] --vrom page count
-    self.mirroring = not nthBitIsSet(buf[7], 0) and "horizontal" or "vertical"
-    if nthBitIsSet(buf[7], 3) then
-        self.mirroring = "four_screen"
+    self.trainer = nthBitIsSet(buf[7], 2)
+    local console_type = band(buf[8], 0x03)
+    if console_type ~= 0 then
+        error("VS System, PlayChoice, and extended-console cartridges are not supported")
     end
+    if self.submapper ~= 0 then
+        error(string.format("Mapper %d submapper %d is not supported", mapper, self.submapper))
+    end
+
+    self.mapper = mapper
+    self.mirroring = nthBitIsSet(buf[7], 3) and "four_screen"
+        or (nthBitIsSet(buf[7], 0) and "vertical" or "horizontal")
     self.battery = nthBitIsSet(buf[7], 1)
-    self.mapper = bor(rshift(buf[7], 4), band(buf[8], 0xf0))
-    local ram_banks = math.max(1, buf[9])
+    if is_nes2 and self.prg_ram_nonvolatile_size > 0 then
+        self.battery = true
+    end
 
-    return prg_banks, chr_banks, ram_banks
+    -- The current CPU mapper interface exposes one 8 KiB $6000-$7FFF RAM
+    -- window. Refuse larger layouts instead of truncating or aliasing RAM.
+    if ram_size > 0x2000 then
+        error("This mapper implementation supports at most 8 KiB of PRG-RAM")
+    end
+    if self.chr_ram_size > 0x2000 then
+        error("This PPU/mapper implementation supports at most 8 KiB of CHR-RAM")
+    end
+
+    if is_nes2 and self.region ~= "NTSC" and self.region ~= "Multi-region" then
+        error(self.region .. " NES 2.0 timing is not implemented yet")
+    end
+    if not is_nes2 and self.region == "PAL" then
+        error("PAL timing is not implemented yet")
+    end
+
+    self.prg_rom_size = prg_banks * 0x4000
+    self.chr_rom_size = chr_banks * 0x2000
+    self.prg_ram_size = ram_size
+    return prg_banks, chr_banks, ram_size
 end
 
 local UxROM = {}

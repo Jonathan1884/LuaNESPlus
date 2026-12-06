@@ -37,8 +37,30 @@ function M.frame_to_indexed(ppu)
  end
  return ffi.string(bytes,PIXELS),colors
 end
+local JIT_CACHE_KB={["512KB"]=512,["1MB"]=1024,["2MB"]=2048,["3MB"]=3072,["4MB"]=4096,["8MB"]=8192,["16MB"]=16384,["24MB"]=24576}
+local function configure_execution_engine(prefs)
+ local mode=prefs.execution_mode or "jit"
+ if not jit then
+  if mode=="jit" then error("JIT Recompiler requires the LuaJIT runtime") end
+  return
+ end
+ if mode=="jit" then
+  jit.on()
+  local cache_kb=JIT_CACHE_KB[prefs.jit_cache_size or "4MB"] or 4096
+  local loaded,opt=pcall(require,"jit.opt")
+  if not loaded or type(opt)~="table" or type(opt.start)~="function" then
+   error("LuaJIT optimization controls are unavailable")
+  end
+  local ok,err=pcall(opt.start,"maxmcode="..cache_kb)
+  if not ok then error("Could not configure JIT machine-code cache: "..tostring(err)) end
+ else
+  jit.off()
+ end
+end
 function M.new(path,platform,prefs)
  if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
+ prefs=prefs or {}
+ configure_execution_engine(prefs)
  -- Load the heavy emulator core only when the user actually launches a ROM.
  -- Legacy core modules expect LuaJIT's bit library in the global namespace.
  bit=bit or require("bit")
