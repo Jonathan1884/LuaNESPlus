@@ -197,7 +197,10 @@ end
 function CPU:new(conf)
     local cpu = {}
     setmetatable(cpu, CPU._mt)
-    cpu.conf = conf or { loglevel = 0, pc = nil }
+    cpu.conf = conf or {}
+    -- Callers commonly pass only a PC override; keep optional logging
+    -- configuration safe for CPU:run() in that case.
+    cpu.conf.loglevel = cpu.conf.loglevel or 0
     cpu.conf.debug = UTILS.print
     cpu.ram = fill({}, UNDEFINED, RAM_SIZE)
     cpu.ram[0] = UNDEFINED
@@ -1179,6 +1182,12 @@ end
 function CPU:_dbgPrintState() end
 
 function CPU:_run_once()
+    -- A 2A03 JAM/KIL opcode halts CPU instruction execution until reset.
+    -- Advance to the current scheduler boundary so APU/PPU time can continue.
+    if self.jammed then
+        self.clk = self.clk_target
+        return
+    end
     self.opcode = self:fetch(self._pc)
     self._pc = band(self._pc + 1, 0xffff)
 
@@ -1191,6 +1200,10 @@ function CPU:_run_once()
 end
 
 function CPU:_run_once_dbg()
+    if self.jammed then
+        self.clk = self.clk_target
+        return
+    end
     -- "we have breakpoints at home"
     -- "breakpoints at home:"
     local breakpoint = 0xE144
