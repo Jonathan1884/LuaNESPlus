@@ -23,4 +23,5 @@ while running do
  gui:draw()
  platform.sdl.SDL_Delay(16)
 end
+gui:stop_game(false)
 platform:shutdown()
