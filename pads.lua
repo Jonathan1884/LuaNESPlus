@@ -1,54 +1,71 @@
-local band, bor, bxor, bnot, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.bnot, bit.lshift, bit.rshift
-local map, rotatePositiveIdx, nthBitIsSet, nthBitIsSetInt =
-  UTILS.map,
-  UTILS.rotatePositiveIdx,
-  UTILS.nthBitIsSet,
-  UTILS.nthBitIsSetInt
+local band, bor, bnot, lshift, rshift =
+    bit.band, bit.bor, bit.bnot, bit.lshift, bit.rshift
+local nthBitIsSetInt = UTILS.nthBitIsSetInt
 
 Pads = {}
 local Pads = Pads
-Pads._mt = {__index = Pads}
+Pads._mt = { __index = Pads }
+
 function Pads:new(conf, cpu, apu)
-  local pads = {}
-  setmetatable(pads, Pads._mt)
-  pads:initialize(conf, cpu, apu)
-  return pads
+    local pads = {}
+    setmetatable(pads, Pads._mt)
+    pads:initialize(conf, cpu, apu)
+    return pads
 end
+
 function Pads:initialize(conf, cpu, apu)
-  self.conf = conf
-  self.cpu = cpu
-  self.apu = apu
-  self.pads = {Pad:new(), Pad:new()}
+    self.conf = conf
+    self.cpu = cpu
+    self.apu = apu
+    self.pads = { Pad:new(), Pad:new() }
+
+    -- Reuse the same callbacks across resets. CPU:add_mappings caches callback
+    -- identities, so allocating fresh closures on every reset leaks cache keys.
+    self.peek_401x_handler = UTILS.bind(self.peek_401x, self)
+    self.poke_4016_handler = UTILS.bind(self.poke_4016, self)
+    self.poke_4017_handler = UTILS.bind(self.apu.poke_4017, self.apu)
 end
 
 function Pads:reset()
-  self.cpu:add_mappings(0x4016, UTILS.bind(self.peek_401x, self), UTILS.bind(self.poke_4016, self))
-  self.cpu:add_mappings(0x4017, UTILS.bind(self.peek_401x, self), UTILS.bind(self.apu.poke_4017, self.apu)) -- delegate 4017H to APU
-  self.pads[1]:reset()
-  self.pads[2]:reset()
+    self.cpu:add_mappings(0x4016, self.peek_401x_handler, self.poke_4016_handler)
+    self.cpu:add_mappings(0x4017, self.peek_401x_handler, self.poke_4017_handler)
+    self.pads[1]:reset()
+    self.pads[2]:reset()
 end
 
 function Pads:peek_401x(addr)
-  self.cpu:update()
-  return bor(self.pads[addr - 0x4016 + 1]:peek(), 0x40)
+    self.cpu:update()
+    local index = addr - 0x4016 + 1
+    return bor(self.pads[index]:peek(), 0x40)
 end
 
 function Pads:poke_4016(_addr, data)
-  self.pads[1]:poke(data)
-  self.pads[2]:poke(data)
+    self.pads[1]:poke(data)
+    self.pads[2]:poke(data)
 end
 
--- APIs
-
+-- Public input API: pad is 1 or 2; button is one of Pad's 0-based constants.
 function Pads:keydown(pad, btn)
-  self.pads[pad].buttons = bor(self.pads[pad].buttons, lshift(1, btn))
+    if type(pad) ~= "number" or pad ~= math.floor(pad) or pad < 1 or pad > 2 then
+        error("Pads:keydown pad must be 1 or 2", 2)
+    end
+    if type(btn) ~= "number" or btn ~= math.floor(btn) or btn < 0 or btn > 7 then
+        error("Pads:keydown button must be an integer from 0 through 7", 2)
+    end
+    self.pads[pad].buttons = bor(self.pads[pad].buttons, lshift(1, btn))
 end
 
 function Pads:keyup(pad, btn)
-  self.pads[pad].buttons = band(self.pads[pad].buttons, bnot(lshift(1, btn)))
+    if type(pad) ~= "number" or pad ~= math.floor(pad) or pad < 1 or pad > 2 then
+        error("Pads:keyup pad must be 1 or 2", 2)
+    end
+    if type(btn) ~= "number" or btn ~= math.floor(btn) or btn < 0 or btn > 7 then
+        error("Pads:keyup button must be an integer from 0 through 7", 2)
+    end
+    self.pads[pad].buttons = band(self.pads[pad].buttons, bnot(lshift(1, btn)))
 end
 
--- each pad
+-- Standard serial controller (A, B, Select, Start, Up, Down, Left, Right).
 Pad = UTILS.class()
 Pad.A = 0
 Pad.B = 1
@@ -60,43 +77,46 @@ Pad.LEFT = 6
 Pad.RIGHT = 7
 
 function Pad:initialize()
-  self:reset()
+    self:reset()
 end
 
 function Pad:reset()
-  self.strobe = false
-  self.buttons = 0
-  self.stream = 0
+    self.strobe = false
+    self.buttons = 0
+    self.stream = 0
 end
 
 function Pad:poke(data)
-  local prev = self.strobe
-  self.strobe = nthBitIsSetInt(data, 0) == 1
-  if prev and not self.strobe then
-    self.stream = bxor(lshift(self:poll_state(), 1), -512)
-  end
+    local strobe = band(data, 1) ~= 0
+    -- While strobe is high the register continuously tracks button state.
+    -- The high-to-low transition takes the snapshot used by serial reads.
+    if strobe or self.strobe then
+        self.stream = self:poll_state()
+    end
+    self.strobe = strobe
 end
 
 function Pad:peek()
-  if self.strobe then
-    return band(self:poll_state(), 1)
-  end
-  self.stream = rshift(self.stream, 1)
-  return nthBitIsSetInt(self.stream, 0)
+    if self.strobe then
+        return band(self:poll_state(), 1)
+    end
+
+    local value = band(self.stream, 1)
+    -- The standard 4021 controller shifts in ones after its eight buttons.
+    self.stream = bor(rshift(self.stream, 1), 0x80)
+    return value
 end
 
 function Pad:poll_state()
-  local state = self.buttons
+    local state = band(self.buttons, 0xff)
 
-  -- prohibit impossible simultaneous keydown (right and left, up and down)
-  -- 0b00110000
-  if band(state, 0x30) == 0x30 then
-    state = band(state, 0xff - 0x30)
-  end
-  --0b00111111
-  if band(state, 0xc0) == 0xc0 then
-    state = band(state, 0xff - 0xc0)
-  end
+    -- Preserve the existing keyboard policy: opposing directions cancel.
+    if band(state, 0x30) == 0x30 then
+        state = band(state, 0xcf)
+    end
+    if band(state, 0xc0) == 0xc0 then
+        state = band(state, 0x3f)
+    end
 
-  return state
+    return state
 end

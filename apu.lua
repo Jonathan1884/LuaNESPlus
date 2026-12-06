@@ -104,12 +104,12 @@ function APU:reset_mapping()
     if multiplier >= 512 then
       break
     end
-    if APU.CLK_NTSC * multiplier % self.settings_rate == 0 then
+    if APU.MASTER_CLOCK_NUMERATOR * multiplier % self.settings_rate == 0 then
       break
     end
   end
-  self.rate_clock = APU.CLK_NTSC * multiplier / self.settings_rate
-  self.fixed_clock = APU.CLK_NTSC_DIV * multiplier
+  self.rate_clock = APU.MASTER_CLOCK_NUMERATOR * multiplier / self.settings_rate
+  self.fixed_clock = APU.MASTER_CLOCK_DENOMINATOR * multiplier
   self.frame_counter = self.frame_counter * self.fixed_clock
   self.rate_counter = self.rate_counter * self.fixed_clock
 
@@ -122,15 +122,15 @@ function APU:reset_mapping()
     if multiplier >= 0x1000 then
       break
     end
-    if APU.CLK_NTSC * (multiplier + 1) / self.settings_rate > 0x7ffff then
+    if APU.MASTER_CLOCK_NUMERATOR * (multiplier + 1) / self.settings_rate > 0x7ffff then
       break
     end
-    if APU.CLK_NTSC * multiplier % self.settings_rate == 0 then
+    if APU.MASTER_CLOCK_NUMERATOR * multiplier % self.settings_rate == 0 then
       break
     end
   end
-  local rate = APU.CLK_NTSC * multiplier / self.settings_rate
-  local fixed = APU.CLK_NTSC_DIV * CPU.CLK[1] * multiplier
+  local rate = APU.MASTER_CLOCK_NUMERATOR * multiplier / self.settings_rate
+  local fixed = APU.MASTER_CLOCK_DENOMINATOR * CPU.CLK[1] * multiplier
 
   self.pulse_0:update_settings(rate, fixed)
   self.pulse_1:update_settings(rate, fixed)
@@ -1082,10 +1082,24 @@ end
 -- keeps all timestamps in master-clock units, so the PAL profile changes the
 -- CPU divider, sample-clock base, frame sequencer, noise and DMC periods.
 function APU.configure_timing(region)
+  region = region or "NTSC"
+  local profile = CPU.TIMING_PROFILES[region]
+  if not profile then
+    error("Unsupported APU timing region: " .. tostring(region), 2)
+  end
   local pal = region == "PAL"
-  local cpu_divisor = pal and 16 or 12
-  APU.CLK_NTSC = pal and 425627400 or 236250000
-  APU.CLK_NTSC_DIV = cpu_divisor
+
+  -- The sample scheduler uses a rational master-clock timebase. Its
+  -- denominator is 11 for NTSC and 16 for PAL; it is NOT the CPU divider.
+  APU.TIMING_REGION = region
+  APU.MASTER_CLOCK_NUMERATOR = profile.master_clock_numerator
+  APU.MASTER_CLOCK_DENOMINATOR = profile.master_clock_denominator
+  APU.MASTER_CLOCK_HZ = CPU.MASTER_CLOCK_HZ
+  APU.CPU_CLOCK_HZ = CPU.CPU_CLOCK_HZ
+
+  -- Retain the old field names for callers that inspect the legacy API.
+  APU.CLK_NTSC = APU.MASTER_CLOCK_NUMERATOR
+  APU.CLK_NTSC_DIV = APU.MASTER_CLOCK_DENOMINATOR
 
   local frame_cycles = pal and { 33252, 1, 1, 33250 } or { 29830, 1, 1, 29828 }
   APU.FRAME_CLOCKS = map(frame_cycles, function(n)

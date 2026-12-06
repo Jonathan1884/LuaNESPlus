@@ -13,20 +13,60 @@ local CPU = CPU
 local DISPATCH
 CPU._mt = { __index = CPU }
 
+-- Exact master-clock ratios from the console crystal definitions.
+-- NTSC: 236.25 MHz / 11; PAL: 425.6274 MHz / 16.
+-- CPU.CLK remains integer master-clock ticks because bus and PPU events
+-- occur on discrete hardware clock edges.
+CPU.TIMING_PROFILES = {
+    NTSC = {
+        master_clock_numerator = 236250000,
+        master_clock_denominator = 11,
+        cpu_divider = 12,
+        ppu_divider = 4
+    },
+    PAL = {
+        master_clock_numerator = 425627400,
+        master_clock_denominator = 16,
+        cpu_divider = 16,
+        ppu_divider = 5
+    }
+}
+CPU.ClockRates = {
+    Ntsc = 236250000 / (11 * 12),
+    Pal = 425627400 / (16 * 16),
+    Dendy = 425627400 / (16 * 15)
+}
+
 do
     CPU.CLK = {}
     local clocks = { 1, 2, 3, 4, 5, 6, 7, 8 }
     for i = 1, #clocks do
-        CPU.CLK[i] = clocks[i] * CPU.RP2A03_CC
+        CPU.CLK[i] = clocks[i] * 12
     end
-    CPU.configure_timing = function(region)
-        local divisor = region == "PAL" and 16 or 12
-        CPU.RP2A03_CC = divisor
-        CPU.TIMING_REGION = region or "NTSC"
-        for i = 1, #clocks do
-            CPU.CLK[i] = clocks[i] * divisor
+    function CPU.configure_timing(region)
+        region = region or "NTSC"
+        local profile = CPU.TIMING_PROFILES[region]
+        if not profile then
+            error("Unsupported CPU timing region: " .. tostring(region), 2)
         end
+
+        local master_hz = profile.master_clock_numerator / profile.master_clock_denominator
+        CPU.TIMING_REGION = region
+        CPU.TIMING_PROFILE = profile
+        CPU.MASTER_CLOCK_NUMERATOR = profile.master_clock_numerator
+        CPU.MASTER_CLOCK_DENOMINATOR = profile.master_clock_denominator
+        CPU.MASTER_CLOCK_HZ = master_hz
+        CPU.RP2A03_CC = profile.cpu_divider
+        CPU.CPU_CLOCK_HZ = master_hz / profile.cpu_divider
+        CPU.PPU_CLOCK_HZ = master_hz / profile.ppu_divider
+        CPU.PPU_DOTS_PER_CPU_CYCLE = profile.cpu_divider / profile.ppu_divider
+
+        for i = 1, #clocks do
+            CPU.CLK[i] = clocks[i] * profile.cpu_divider
+        end
+        return profile
     end
+    CPU.configure_timing("NTSC")
 end
 CPU.UNDEFINED = {}
 CPU.RAM_SIZE = 0x0800
@@ -39,11 +79,6 @@ CPU.IRQ_EXT = 0x01
 CPU.IRQ_FRAME = 0x40
 CPU.IRQ_DMC = 0x80
 
-CPU.ClockRates = {
-    Ntsc = 1789773,
-    Pal = 1662607,
-    Dendy = 1773448
-}
 local RAM_SIZE, MAINMEM_SIZE, UNDEFINED, NMI_VECTOR, IRQ_VECTOR, FOREVER_CLOCK =
     CPU.RAM_SIZE,
     CPU.MAINMEM_SIZE,
@@ -219,7 +254,9 @@ function CPU:new(conf)
     cpu._fetch = fill({}, UNDEFINED, CPU.MAINMEM_SIZE)
     cpu.peeks = {}
     cpu.pokes = {}
-    cpu.clk_rate = CPU.ClockRates[CPU.TIMING_REGION == "PAL" and "Pal" or "Ntsc"]
+    cpu.clk_rate = CPU.CPU_CLOCK_HZ
+    cpu.master_clock_rate = CPU.MASTER_CLOCK_HZ
+    cpu.ppu_clock_rate = CPU.PPU_CLOCK_HZ
     cpu.clk = 0                 -- the current clock
     cpu.clk_frame = 0
     cpu.clk_target = 0          -- the goal clock for the current CPU#run

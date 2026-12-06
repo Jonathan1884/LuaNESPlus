@@ -20,8 +20,23 @@ PPU.configure_timing("PAL")
 APU.configure_timing("PAL")
 assert(CPU.RP2A03_CC == 16, "PAL CPU divider")
 assert(CPU.CLK[1] == 16, "PAL single CPU cycle in master-clock units")
-assert(CPU.ClockRates.Pal == 1662607, "PAL CPU frequency")
+assert(math.abs(CPU.ClockRates.Pal - 1662607.03125) < 0.000001,
+    "PAL CPU frequency retains fractional precision")
+assert(math.abs(CPU.MASTER_CLOCK_HZ - 26601712.5) < 0.000001,
+    "PAL master clock frequency")
+assert(math.abs(CPU.PPU_CLOCK_HZ - 5320342.5) < 0.000001,
+    "PAL PPU dot clock frequency")
+assert(math.abs(CPU.PPU_DOTS_PER_CPU_CYCLE - 3.2) < 0.000001,
+    "PAL PPU dots per CPU cycle")
 assert(PPU.RP2C02_CC == 5, "PAL PPU master-clock divider")
+assert(math.abs(PPU.FRAME_RATE_HZ - 50.0069789) < 0.00001,
+    "PAL frame rate is derived from 312 scanlines and the exact crystal")
+assert(PPU.FRAME_DOTS_AVERAGE == 106392,
+    "PAL frame has no alternating short dot")
+assert(math.abs(PPU.CPU_CYCLES_PER_SCANLINE - 106.5625) < 0.000001,
+    "PAL scanline duration retains its fractional CPU-cycle value")
+assert(APU.MASTER_CLOCK_NUMERATOR == 425627400 and
+    APU.MASTER_CLOCK_DENOMINATOR == 16, "PAL APU rational master-clock scale")
 assert(PPU.RP2C02_VINT == 70, "PAL vblank scanline count")
 assert(PPU.RP2C02_VSYNC == 312, "PAL total scanline count")
 assert(PPU.RP2C02_HVSYNC_1 == PPU.RP2C02_HVSYNC_0, "PAL has no NTSC short frame")
@@ -74,6 +89,22 @@ PPU.configure_timing("NTSC")
 APU.configure_timing("NTSC")
 assert(CPU.RP2A03_CC == 12 and PPU.RP2C02_CC == 4, "NTSC profile can be restored")
 assert(PPU.RP2C02_VSYNC == 262, "NTSC scanline count restored")
+assert(math.abs(CPU.ClockRates.Ntsc - 1789772.7272727) < 0.000001,
+    "NTSC CPU frequency retains fractional precision")
+assert(math.abs(CPU.MASTER_CLOCK_HZ - (236250000 / 11)) < 0.000001,
+    "NTSC master clock frequency")
+assert(math.abs(CPU.PPU_CLOCK_HZ - (236250000 / 44)) < 0.000001,
+    "NTSC PPU dot clock frequency")
+assert(math.abs(PPU.FRAME_RATE_HZ - 60.0988139) < 0.00001,
+    "NTSC frame rate accounts for the alternating skipped dot")
+assert(PPU.FRAME_DOTS_AVERAGE == 89341.5,
+    "NTSC average frame contains the half-dot odd-frame adjustment")
+assert(math.abs(PPU.CPU_CYCLES_PER_SCANLINE - (341 * 4 / 12)) < 0.000001,
+    "NTSC scanline duration retains its fractional CPU-cycle value")
+assert(APU.MASTER_CLOCK_NUMERATOR == 236250000 and
+    APU.MASTER_CLOCK_DENOMINATOR == 11,
+    "NTSC APU uses the master-clock denominator, not the CPU divider")
+assert(APU.CLK_NTSC_DIV == 11, "legacy NTSC APU denominator remains correct")
 assert(Noise.LUT[3] == 16 and DMC.LUT[1] == 428 * 12, "NTSC APU tables restored")
 
 print("PAL and NTSC timing profile tests passed")

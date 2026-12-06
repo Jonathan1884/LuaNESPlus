@@ -11,26 +11,39 @@ NES = {}
 local NES = NES
 NES._mt = { __index = NES }
 
+local function is_finite_number(value)
+    return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
 local function build_config(opts)
     if type(opts.file) ~= "string" or opts.file == "" then
         error("NES:new requires opts.file to be a non-empty ROM filename", 3)
     end
     if opts.pc ~= nil and
-        (type(opts.pc) ~= "number" or opts.pc ~= math.floor(opts.pc) or opts.pc < 0 or opts.pc > 0xffff)
+        (not is_finite_number(opts.pc) or opts.pc ~= math.floor(opts.pc) or opts.pc < 0 or opts.pc > 0xffff)
     then
         error("NES:new opts.pc must be an integer from 0x0000 through 0xffff", 3)
     end
     if opts.loglevel ~= nil and
-        (type(opts.loglevel) ~= "number" or opts.loglevel ~= opts.loglevel or opts.loglevel < 0)
+        (not is_finite_number(opts.loglevel) or opts.loglevel < 0)
     then
-        error("NES:new opts.loglevel must be a non-negative number", 3)
+        error("NES:new opts.loglevel must be a finite, non-negative number", 3)
+    end
+
+    local audio_rate = opts.audio_rate
+    if audio_rate == nil then
+        audio_rate = 44100
+    elseif not is_finite_number(audio_rate) or
+        audio_rate ~= math.floor(audio_rate) or audio_rate < 11050
+    then
+        error("NES:new opts.audio_rate must be an integer of at least 11050 Hz", 3)
     end
 
     return {
         romfile = opts.file,
         pc = opts.pc,
         loglevel = opts.loglevel == nil and 0 or opts.loglevel,
-        audio_rate = opts.audio_rate or 44100
+        audio_rate = audio_rate
     }
 end
 
@@ -39,14 +52,14 @@ function NES:reset()
 
     local cpu = self.cpu
     cpu:reset()
-    cpu.apu:reset(self.audio.spec)
+    -- APU:reset expects a mapping flag, not the SDL audio-spec table.
+    cpu.apu:reset(true)
     cpu.ppu:reset()
     self.rom:reset()
     self.pads:reset()
     cpu:boot()
     self.rom:load_battery()
 
-    -- A reset begins a new emulated session, not merely a new CPU frame.
     self.frame = 0
 end
 
@@ -64,16 +77,21 @@ end
 jit.off(NES.run_once)
 
 function NES:run(counter)
+    if counter ~= nil and
+        (not is_finite_number(counter) or counter ~= math.floor(counter) or counter < 0)
+    then
+        error("NES:run counter must be a non-negative integer or nil", 2)
+    end
+
     self:reset()
-    if not counter then
+    if counter == nil then
         while true do
             self:run_once()
         end
     end
-    local acum = 0
-    while acum < counter do
+
+    for _ = 1, counter do
         self:run_once()
-        acum = acum + 1
     end
 end
 
@@ -83,21 +101,20 @@ function NES:new(opts)
         error("NES:new options must be a table", 2)
     end
 
-    -- Fail before constructing the CPU/PPU when the caller supplied an
-    -- invalid ROM path or palette. This keeps initialization errors clear.
     local conf = build_config(opts)
 
-    -- The cartridge header determines the hardware clock profile. Configure
-    -- all timing domains before constructing CPU/APU/PPU instances.
+    if opts.region ~= nil and
+        (type(opts.region) ~= "string" or not CPU.TIMING_PROFILES[opts.region])
+    then
+        error("NES:new opts.region must be NTSC or PAL", 2)
+    end
+
     local detected_region = ROM.detect_region(conf.romfile)
-    local region = opts.region or (detected_region == "Multi-region" and "NTSC" or detected_region)
-    if region ~= "NTSC" and region ~= "PAL" then
+    local region = opts.region or
+        (detected_region == "Multi-region" and "NTSC" or detected_region)
+    if not CPU.TIMING_PROFILES[region] then
         error("Unsupported NES timing region: " .. tostring(region), 2)
     end
-    conf.region = region
-    CPU.configure_timing(region)
-    PPU.configure_timing(region)
-    APU.configure_timing(region)
 
     local palette = opts.palette
     if palette == nil then
@@ -105,9 +122,22 @@ function NES:new(opts)
     end
     PALETTE:validate(palette)
 
+    -- Configure all global timing tables before constructing any devices.
+    CPU.configure_timing(region)
+    PPU.configure_timing(region)
+    APU.configure_timing(region)
+    conf.region = region
+
     local nes = {}
     setmetatable(nes, NES._mt)
     nes.palette = palette
+    nes.region = region
+    nes.timing = {
+        master_clock_hz = CPU.MASTER_CLOCK_HZ,
+        cpu_clock_hz = CPU.CPU_CLOCK_HZ,
+        ppu_clock_hz = PPU.PPU_CLOCK_HZ,
+        frame_rate_hz = PPU.FRAME_RATE_HZ
+    }
     nes.audio, nes.video, nes.input = { spec = {} }, { palette = {} }, {}
 
     nes.cpu = CPU:new(conf)
