@@ -6,7 +6,6 @@ local declared=false
 local function declare()
  if declared then return end
  ffi.cdef[[
- typedef struct SDL_Window SDL_Window;
  typedef unsigned int SDL_PropertiesID;
  SDL_PropertiesID SDL_GetWindowProperties(SDL_Window *window);
  void *SDL_GetPointerProperty(SDL_PropertiesID props,const char *name,void *default_value);
