@@ -115,6 +115,16 @@ local fake_cpu = {
 }
 local apu = APU:new({}, fake_cpu)
 apu.update = function() end
+
+-- $4015 reports live channel length counters and DMC bytes remaining; it
+-- must call the status methods rather than treating method references as true.
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0, "$4015 starts with all channels inactive")
+apu.pulse_0.length_counter.count = 10
+apu.dmc.dma_length_counter = 1
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0x11, "$4015 reports pulse 1 and DMC active")
+apu:poke_4015(0x4015, 0)
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0, "$4015 channel disable clears status")
+
 apu.frame_irq_clock = 0
 apu.frame_irq_repeat = 0
 apu:poke_4017(0x4017, 0)
