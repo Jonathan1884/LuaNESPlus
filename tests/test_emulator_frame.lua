@@ -10,7 +10,7 @@ local pixels,compact=Emulator.frame_to_indexed(ppu)
 assert(type(pixels)=="string" and #pixels==256*240,"frame must be exactly 256x240 indexed bytes")
 assert(#compact==4,"duplicate colors should be compacted into a four-entry palette")
 for i=1,256*240 do
- local expected=(i%4)
+ local expected=((i-1)%4)
  assert(pixels:byte(i)==expected,"palette index mismatch at pixel "..i)
 end
 local blank={palette=palette,output_pixels={}}
