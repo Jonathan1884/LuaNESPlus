@@ -42,8 +42,8 @@ eq(cpu.clk, CPU.CLK[2], "untaken branch consumes two cycles")
 -- JSR's observable bus order is low operand, stack dummy read, then high
 -- operand. The pushed return address points at the high operand.
 reads = {}
-cpu:add_mappings(0x8000, function() reads[#reads + 1] = 0x8000; return 0x34 end, CPU.UNDEFINED)
-cpu:add_mappings(0x8001, function() reads[#reads + 1] = 0x8001; return 0x12 end, CPU.UNDEFINED)
+cpu:add_mappings(0x8000, function() return 0x34 end, CPU.UNDEFINED)
+cpu:add_mappings(0x8001, function() return 0x12 end, CPU.UNDEFINED)
 local original_fetch = cpu.fetch
 cpu.fetch = function(self, addr)
     reads[#reads + 1] = addr
@@ -57,7 +57,7 @@ eq(cpu._pc, 0x1234, "JSR target")
 eq(cpu._sp, 0xfb, "JSR pushes two return bytes")
 eq(cpu.ram[0x01fd], 0x80, "JSR pushes return high byte")
 eq(cpu.ram[0x01fc], 0x01, "JSR pushes return low byte")
-eq(table.concat(reads, ","), "32768,32768,509,32769",
+eq(table.concat(reads, ","), "32768,509,32769",
     "JSR reads low operand, stack dummy address, and high operand in order")
 eq(cpu.clk, CPU.CLK[6], "JSR consumes six cycles")
 
