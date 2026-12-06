@@ -20,8 +20,9 @@ typedef struct SDL_KeyboardEvent {
  int scancode; int key; unsigned short mod; unsigned short raw; bool down; bool repeat;
 } SDL_KeyboardEvent;
 typedef struct SDL_WindowEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; } SDL_WindowEvent;
+typedef struct SDL_TextInputEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; const char *text; } SDL_TextInputEvent;
 typedef struct SDL_MouseWheelEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; Uint32 which; float x,y; int direction; float mouse_x,mouse_y; } SDL_MouseWheelEvent;
-typedef union SDL_Event { Uint32 type; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseWheelEvent wheel; Uint8 padding[128]; } SDL_Event;
+typedef union SDL_Event { Uint32 type; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseWheelEvent wheel; SDL_TextInputEvent text; Uint8 padding[128]; } SDL_Event;
 bool SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
 Uint64 SDL_GetPerformanceCounter(void); Uint64 SDL_GetPerformanceFrequency(void);
 SDL_AudioStream *SDL_OpenAudioDeviceStream(Uint32, const SDL_AudioSpec*, void*, void*);
@@ -31,7 +32,7 @@ bool SDL_SetAudioStreamGain(SDL_AudioStream*, float);
 void SDL_DestroyAudioStream(SDL_AudioStream*);
 Uint32 SDL_GetWindowID(SDL_Window*);
 SDL_Window *SDL_CreateWindow(const char*,int,int,Uint32); SDL_Renderer *SDL_CreateRenderer(SDL_Window*,const char*); void SDL_GetWindowSize(SDL_Window*,int*,int*);
-void SDL_DestroyWindow(SDL_Window*); void SDL_DestroyRenderer(SDL_Renderer*);
+void SDL_DestroyWindow(SDL_Window*); void SDL_DestroyRenderer(SDL_Renderer*); bool SDL_StartTextInput(SDL_Window*); bool SDL_StopTextInput(SDL_Window*);
 bool SDL_PollEvent(SDL_Event*); bool SDL_SetRenderDrawColor(SDL_Renderer*,Uint8,Uint8,Uint8,Uint8);
 bool SDL_RenderClear(SDL_Renderer*); bool SDL_RenderFillRect(SDL_Renderer*,const SDL_FRect*);
 bool SDL_RenderPresent(SDL_Renderer*); bool SDL_RenderLine(SDL_Renderer*,float,float,float,float); bool SDL_RenderTexture(SDL_Renderer*,SDL_Texture*,const SDL_FRect*,const SDL_FRect*);
@@ -54,7 +55,8 @@ function M.new()
  if win==nil then ttf.TTF_Quit(); sdl.SDL_Quit(); return nil,"SDL_CreateWindow: "..geterr(sdl) end
  local renderer=sdl.SDL_CreateRenderer(win,"software")
  if renderer==nil then sdl.SDL_DestroyWindow(win); ttf.TTF_Quit(); sdl.SDL_Quit(); return nil,"SDL_CreateRenderer: "..geterr(sdl) end
- local self=setmetatable({sdl=sdl,ttf=ttf,window=win,window_id=tonumber(sdl.SDL_GetWindowID(win)),renderer=renderer,textures={},font_path=nil},{__index=M})
+ local image_ok,image=pcall(ffi.load,"SDL3_image")
+ local self=setmetatable({sdl=sdl,ttf=ttf,image=image_ok and image or nil,window=win,window_id=tonumber(sdl.SDL_GetWindowID(win)),renderer=renderer,textures={},image_textures={},font_path=nil},{__index=M})
  local candidates={"assets/fonts/NotoSans-Regular.ttf",
   os.getenv("WINDIR") and os.getenv("WINDIR").."\\Fonts\\segoeui.ttf" or nil,
   os.getenv("WINDIR") and os.getenv("WINDIR").."\\Fonts\\arial.ttf" or nil}
@@ -180,6 +182,17 @@ function M:text(value,x,y,r,g,b,direction)
  self.sdl.SDL_RenderTexture(self.renderer,texture,nil,ffi.new("SDL_FRect",{x*sx,y*sy,w*text_scale,h*text_scale}))
  self.ttf.TTF_SetFontDirection(self.font,4)
 end
+function M:draw_image(path,x,y,w,h)
+ if not self.image then return false end
+ local texture=self.image_textures[path]
+ if texture==nil then
+  local ok,value=pcall(self.image.IMG_LoadTexture,self.renderer,path)
+  if not ok or value==nil then return false end
+  texture=value; self.image_textures[path]=texture
+ end
+ local sx,sy=self:scale()
+ return self.sdl.SDL_RenderTexture(self.renderer,texture,nil,ffi.new("SDL_FRect",{x*sx,y*sy,w*sx,h*sy}))
+end
 function M:begin()
  self.sdl.SDL_SetRenderDrawColor(self.renderer,245,246,248,255); self.sdl.SDL_RenderClear(self.renderer)
 end
@@ -218,6 +231,24 @@ function M:poll()
   return names[key] or (key>=97 and key<=122 and string.char(key-32))
    or (key>=48 and key<=57 and string.char(key)) or nil
  end
+ local properties=self.game_properties_window
+ if properties and properties.id then
+  local event_window=(e.type==0x210 and e.window.windowID)
+   or (e.type==0x400 and e.motion.windowID)
+   or ((e.type==0x401 or e.type==0x402) and e.button.windowID)
+   or ((e.type==0x300 or e.type==0x301) and e.key.windowID)
+   or (e.type==0x303 and e.text.windowID)
+   or (e.type==0x403 and e.wheel.windowID)
+  if event_window and tonumber(event_window)==properties.id then
+   if e.type==0x210 then return {type="game_properties_closed"} end
+   if e.type==0x401 and e.button.down then return {type="game_properties_mouse_down",x=e.button.x,y=e.button.y} end
+   if e.type==0x403 then return {type="game_properties_wheel",y=e.wheel.y} end
+   if e.type==0x300 and e.key.down then return {type="game_properties_key_down",name=key_name(e.key.key)} end
+   if e.type==0x303 and e.text.text~=nil then return {type="game_properties_text_input",text=ffi.string(e.text.text)} end
+   return {type="other"}
+  end
+ end
+
  if self.video and self.video.game_window_id then
   local event_window=(e.type==0x400 and e.motion.windowID)
    or ((e.type==0x401 or e.type==0x402) and e.button.windowID)
@@ -482,6 +513,7 @@ function M:shutdown()
  if self.video then self.video:shutdown(); self.video=nil end
  if self.gamepads then self.gamepads:shutdown() end
  for _,texture in pairs(self.textures) do self.sdl.SDL_DestroyTexture(texture) end
+ for _,texture in pairs(self.image_textures or {}) do self.sdl.SDL_DestroyTexture(texture) end
  for _,font in ipairs(self.fallback_fonts or {}) do self.ttf.TTF_CloseFont(font) end
  if self.font then self.ttf.TTF_CloseFont(self.font) end
  self.sdl.SDL_DestroyRenderer(self.renderer); self.sdl.SDL_DestroyWindow(self.window)
