@@ -45,7 +45,9 @@ not independent backends.
 See [Windows x86 build and packaging](docs/WINDOWS_X86_BUILD.md) for the
 compiler, LuaJIT build, DLL checklist, dependencies and packaging instructions.
 
-The top-bar Open action uses the Windows native file picker for `.nes`, `.fds`, `.nez`, `.unf`, and `.unif` cartridge images. The Credits window renders Markdown formatting from `assets/CREDITS.MD` and displays `assets/banner.png` above its Close button (requires the matching x86 SDL3_image runtime).\n\nThe development entry point is:
+The top-bar Open action uses the Windows native file picker for `.nes`, `.fds`, `.nez`, `.unf`, and `.unif` cartridge images. The Credits window renders Markdown formatting from `assets/CREDITS.MD` and displays `assets/banner.png` above its Close button (requires the matching x86 SDL3_image runtime).
+
+The development entry point is:
 
     luajit.exe standalone.lua
 
