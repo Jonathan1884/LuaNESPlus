@@ -3,21 +3,12 @@
 --   luajit tests/test_nes_lifecycle.lua
 
 bit = require("bit")
-dofile("utils.lua")
-dofile("cpu.lua")
-dofile("ppu.lua")
-
 package.preload["table.clear"] = package.preload["table.clear"] or function()
     table.clear = function(t)
         for k in pairs(t) do t[k] = nil end
     end
     return true
 end
-
-dofile("apu.lua")
-dofile("rom.lua")
-dofile("palette.lua")
-dofile("pads.lua")
 dofile("nes.lua")
 
 local function expect_error(fn, label)
