@@ -1,7 +1,0 @@
-LIBRARY LuaNESPlusInput
-EXPORTS
-    LNP_DInputInitialize
-    LNP_DInputGetDeviceCount
-    LNP_DInputGetDeviceName
-    LNP_DInputGetState
-    LNP_DInputShutdown
