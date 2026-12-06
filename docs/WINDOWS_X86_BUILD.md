@@ -81,16 +81,16 @@ files from the matching SDL3 and SDL_ttf release packages:
     vendor\win32\SDL3.dll
     vendor\win32\SDL3_ttf.dll
 
-Also copy every non-Windows DLL required by that particular SDL_ttf build into
-the same directory. The exact transitive set depends on how that release was
-built; do not guess it from another package. Inspect the binaries with:
+Also copy every non-Windows DLL required by the selected SDL_ttf and SDL_image
+builds into the same directory. The exact transitive set depends on how those
+releases were built; do not guess it from another package. Inspect the binaries with:
 
     dumpbin /dependents vendor\win32\SDL3_ttf.dll
     dumpbin /dependents vendor\win32\SDL3.dll
 
-Typical optional dependencies in dynamically linked SDL_ttf builds may include
-FreeType, HarfBuzz, Graphite2, PNG/zlib, Brotli, BZip2, or gettext/iconv
-libraries. Include only the DLLs actually required by the chosen release, and
+Typical optional dependencies in dynamically linked SDL_ttf/SDL_image builds
+may include FreeType, HarfBuzz, Graphite2, PNG/zlib, Brotli, BZip2, or
+gettext/iconv libraries. Include only the DLLs actually required by the chosen release, and
 make sure each is x86. Windows system DLLs (kernel32.dll, user32.dll, gdi32.dll,
 advapi32.dll, shell32.dll, ole32.dll, ucrtbase.dll, etc.) are supplied by
 Windows and must not be copied from random DLL sites.
