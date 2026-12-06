@@ -96,13 +96,16 @@ function M.new(path,platform,prefs,region_override)
  local audio_ok,audio_error=true,nil
  if platform.open_audio_stream then audio_ok,audio_error=platform:open_audio_stream(audio_rate) end
  return setmetatable({
-  nes=nes,platform=platform,prefs=prefs or {},keys={},closed=false,
+  nes=nes,platform=platform,prefs=prefs or {},keys={},mouse={},closed=false,
   frames=0,game_path=path,audio_state=audio_state,audio_enabled=audio_ok==true,
   audio_error=audio_error
  },{__index=M})
 end
 function M:set_key(name,down)
  if type(name)=="string" then self.keys[name]=not not down end
+end
+function M:set_mouse(name,down)
+ if type(name)=="string" then self.mouse[name]=not not down end
 end
 function M:update_input(gamepad)
  local pad=self.nes.pads
@@ -111,6 +114,9 @@ function M:update_input(gamepad)
   local value=down and 1 or 0
   values[name]=value
   values["Key:"..name]=value
+ end
+ if self.prefs.input_backend=="keyboard_mouse" then
+  for name,down in pairs(self.mouse) do values["Mouse:"..name]=down and 1 or 0 end
  end
  if gamepad then
   for name,pressed in pairs(gamepad.buttons or {}) do
