@@ -673,7 +673,6 @@ end
 function CPU:ind_y(read, write)
     local addr = self:fetch(self._pc)
     self._pc = self._pc + 1
-    local ram = self.ram
     local indexed = self:read_ram(addr) + self._y
     self.clk = self.clk + CLK[4]
     if write then
@@ -1325,12 +1324,11 @@ function CPU:_dbgPrintState() end
 local CYCLE_IMPLIED = {
     [0x0a]=true,[0x1a]=true,[0x2a]=true,[0x3a]=true,
     [0x4a]=true,[0x5a]=true,[0x6a]=true,[0x7a]=true,
-    [0x8a]=true,[0x98]=true,[0x9a]=true,[0xaa]=true,
-    [0xa8]=true,[0xba]=true,[0xc8]=true,[0xca]=true,
-    [0xd8]=true,[0xe8]=true,[0xea]=true,[0xf8]=true,
     [0x18]=true,[0x38]=true,[0x58]=true,[0x78]=true,
-    [0xb8]=true,[0x88]=true,[0x98]=true,[0xc8]=true,
-    [0x08]=false,[0x48]=false,[0x68]=false,[0x28]=false
+    [0x88]=true,[0x8a]=true,[0x98]=true,[0x9a]=true,
+    [0xa8]=true,[0xaa]=true,[0xba]=true,[0xb8]=true,
+    [0xc8]=true,[0xca]=true,[0xd8]=true,[0xe8]=true,
+    [0xea]=true,[0xf8]=true
 }
 
 local CYCLE_BRANCH = {
