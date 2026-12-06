@@ -674,7 +674,7 @@ function MMC3:reset()
 
     self.clock = 0
     if PPU then
-        self.hold = PPU.RP2C02_CC * 16
+        self.hold = CPU.RP2A03_CC * 3
     end
     self.ppu:monitor_a12_rising_edge(self)
     self.cpu.ppu_sync = true

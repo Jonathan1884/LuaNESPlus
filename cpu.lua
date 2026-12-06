@@ -181,17 +181,28 @@ function CPU:fetch(addr)
     -- operand, dummy and DMA reads.
     self.bus_addr = addr
     self.bus_rw = "read"
+
+    -- MMC3 raster IRQs observe PPU A12 on individual CPU bus cycles. Advance
+    -- the PPU to this bus edge before invoking a memory-mapped read handler;
+    -- syncing only after the whole instruction is too late for mid-scanline
+    -- PPU register and mapper effects.
+    local cycle_clock
+    if self._bus_cycle_clock ~= nil and (self.ppu_sync or self.bus_trace) then
+        cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
+        self._bus_cycle_clock = cycle_clock
+        if self.ppu_sync then
+            self.ppu:sync(cycle_clock)
+        end
+    end
+
     local value = self._fetch[addr](addr)
     if value ~= nil then
         self.data = band(value, 0xff)
         self.data_bus = self.data
     end
 
-    -- Optional trace timestamps are advanced independently of aggregate
-    -- instruction timing. Outside an instruction there is no synthetic cycle.
-    if self.bus_trace and self._bus_cycle_clock ~= nil then
-        self._bus_cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
-        self.bus_trace(self, "read", addr, self.data_bus, self._bus_cycle_clock)
+    if self.bus_trace and cycle_clock ~= nil then
+        self.bus_trace(self, "read", addr, self.data_bus, cycle_clock)
     end
     return self.data_bus
 end
@@ -207,9 +218,16 @@ function CPU:store(addr, value)
     self.bus_addr = addr
     self.bus_rw = "write"
 
-    if self.bus_trace and self._bus_cycle_clock ~= nil then
-        self._bus_cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
-        self.bus_trace(self, "write", addr, value, self._bus_cycle_clock)
+    local cycle_clock
+    if self._bus_cycle_clock ~= nil and (self.ppu_sync or self.bus_trace) then
+        cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
+        self._bus_cycle_clock = cycle_clock
+        if self.ppu_sync then
+            self.ppu:sync(cycle_clock)
+        end
+    end
+    if self.bus_trace and cycle_clock ~= nil then
+        self.bus_trace(self, "write", addr, value, cycle_clock)
     end
     -- Keep mapper/device callbacks from receiving values wider than a byte.
     return self._store[addr](addr, value)
