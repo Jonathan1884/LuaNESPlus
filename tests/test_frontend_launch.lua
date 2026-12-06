@@ -32,7 +32,7 @@ os.remove(path)
 -- NROM program should reach the PPU presentation path.
 local nes2_path=os.tmpname()
 local nes2_file=assert(io.open(nes2_path,"wb"))
-local nes2_header="NES\\26"..string.char(1,0,0,8,0,0,0,0,0,0,0,0)
+local nes2_header="NES\26"..string.char(1,0,0,8,0,0,0,0,0,0,0,0)
 assert(nes2_file:write(nes2_header,prg))
 assert(nes2_file:close())
 local nes2_platform={presented=0}
