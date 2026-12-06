@@ -214,6 +214,11 @@ function ROM:parse_header(buf, str)
     if header.check ~= "NES\x1a" then
         error "Missing 'NES' constant in header"
     end
+    -- NES 2.0 extends the mapper and ROM-size fields. Until those fields are
+    -- decoded, reject it rather than accidentally treating it as iNES 1.0.
+    if band(buf[8], 0x0c) == 0x08 then
+        error "NES 2.0 headers are not supported yet"
+    end
     self.trainer = header.trainer
     if header.VS then
         error "VS cart not supported"
