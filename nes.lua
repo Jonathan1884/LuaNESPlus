@@ -29,7 +29,8 @@ local function build_config(opts)
     return {
         romfile = opts.file,
         pc = opts.pc,
-        loglevel = opts.loglevel == nil and 0 or opts.loglevel
+        loglevel = opts.loglevel == nil and 0 or opts.loglevel,
+        audio_rate = opts.audio_rate or 44100
     }
 end
 
@@ -97,7 +98,7 @@ function NES:new(opts)
     nes.audio, nes.video, nes.input = { spec = {} }, { palette = {} }, {}
 
     nes.cpu = CPU:new(conf)
-    nes.cpu.apu = APU:new(conf, nes.cpu)
+    nes.cpu.apu = APU:new(conf, nes.cpu, conf.audio_rate, 16)
     nes.cpu.ppu = PPU:new(conf, nes.cpu, palette)
 
     nes.rom = ROM.load(conf, nes.cpu, nes.cpu.ppu)
