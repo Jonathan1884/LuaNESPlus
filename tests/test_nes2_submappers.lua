@@ -17,6 +17,7 @@ local function make_rom(mapper, submapper, prg_banks)
         submapper * 0x10,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
     }
+    assert(#header == 16, "submapper fixture must contain a complete 16-byte header")
     for i = 1, 16 do bytes[i] = header[i] end
 
     local offset = 17
@@ -36,6 +37,7 @@ local function make_rom(mapper, submapper, prg_banks)
         update = function() end
     }
     local raw_header = "NES\x1a" .. string.rep("\0", 12)
+    assert(#raw_header == 16, "raw iNES header signature must be 16 bytes")
     local rom = ROM.MAPPER_DB[mapper]:new(
         { romfile = "submapper-test.nes" }, cpu, ppu,
         "submapper-test.nes", bytes, raw_header

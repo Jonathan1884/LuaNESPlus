@@ -19,6 +19,14 @@ do
     for i = 1, #clocks do
         CPU.CLK[i] = clocks[i] * CPU.RP2A03_CC
     end
+    CPU.configure_timing = function(region)
+        local divisor = region == "PAL" and 16 or 12
+        CPU.RP2A03_CC = divisor
+        CPU.TIMING_REGION = region or "NTSC"
+        for i = 1, #clocks do
+            CPU.CLK[i] = clocks[i] * divisor
+        end
+    end
 end
 CPU.UNDEFINED = {}
 CPU.RAM_SIZE = 0x0800
@@ -211,7 +219,7 @@ function CPU:new(conf)
     cpu._fetch = fill({}, UNDEFINED, CPU.MAINMEM_SIZE)
     cpu.peeks = {}
     cpu.pokes = {}
-    cpu.clk_rate = CPU.ClockRates.Ntsc
+    cpu.clk_rate = CPU.ClockRates[CPU.TIMING_REGION == "PAL" and "Pal" or "Ntsc"]
     cpu.clk = 0                 -- the current clock
     cpu.clk_frame = 0
     cpu.clk_target = 0          -- the goal clock for the current CPU#run

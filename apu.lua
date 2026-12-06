@@ -1077,3 +1077,44 @@ end
 function DMC:status()
   return self.dma_length_counter > 0
 end
+
+-- Select chip-specific tables before constructing the APU. The scheduler
+-- keeps all timestamps in master-clock units, so the PAL profile changes the
+-- CPU divider, sample-clock base, frame sequencer, noise and DMC periods.
+function APU.configure_timing(region)
+  local pal = region == "PAL"
+  local cpu_divisor = pal and 16 or 12
+  APU.CLK_NTSC = pal and 425627400 or 236250000
+  APU.CLK_NTSC_DIV = cpu_divisor
+
+  local frame_cycles = pal and { 33252, 1, 1, 33250 } or { 29830, 1, 1, 29828 }
+  APU.FRAME_CLOCKS = map(frame_cycles, function(n)
+    return CPU.RP2A03_CC * n
+  end)
+
+  local oscillator_cycles = pal and {
+    { 8313, 8314, 8312, 8314 },
+    { 8313, 8314, 8312, 8314 + 8312 }
+  } or {
+    { 7458, 7456, 7458, 7458 },
+    { 7458, 7456, 7458, 7458 + 7452 }
+  }
+  APU.OSCILLATOR_CLOCKS = map(oscillator_cycles, function(sequence)
+    return map(sequence, function(n)
+      return CPU.RP2A03_CC * n
+    end)
+  end)
+
+  Noise.LUT = pal
+    and { 4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708, 944, 1890, 3778 }
+    or { 4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068 }
+
+  local dmc_cycles = pal
+    and { 398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50 }
+    or { 428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54 }
+  DMC.LUT = map(dmc_cycles, function(n)
+    return n * CPU.RP2A03_CC
+  end)
+end
+
+APU.configure_timing("NTSC")
