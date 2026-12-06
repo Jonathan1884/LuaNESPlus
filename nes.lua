@@ -7,13 +7,6 @@ require "rom"
 require "palette"
 require "pads"
 
-local band, bor, bxor, bnot, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.bnot, bit.lshift, bit.rshift
-local map, rotatePositiveIdx, nthBitIsSet, nthBitIsSetInt =
-    UTILS.map,
-    UTILS.rotatePositiveIdx,
-    UTILS.nthBitIsSet,
-    UTILS.nthBitIsSetInt
-
 NES = {}
 local NES = NES
 NES._mt = { __index = NES }
@@ -71,7 +64,7 @@ jit.off(NES.run_once)
 
 function NES:run(counter)
     self:reset()
-    if counter == nil then
+    if not counter then
         while true do
             self:run_once()
         end
