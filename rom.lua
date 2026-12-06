@@ -95,12 +95,7 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
     self.wrk_writable = false
     self.wrk =
         wrk_count > 0 and
-        UTILS.map(
-            range(0x6000, 0x7fff),
-            function(n)
-                return rshift(n, 8)
-            end
-        ) or
+        UTILS.fill({}, 0, 0x1fff) or
         nil
 
     self:init()
