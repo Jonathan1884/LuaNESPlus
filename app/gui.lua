@@ -69,7 +69,7 @@ end
 function Gui:line_count(s,maxw)
  if not self.p.text_width then return 1 end
  local count=0
- for paragraph in (tostring(s).."\\n"):gmatch("(.-)\\n") do
+ for paragraph in (tostring(s).."\n"):gmatch("(.-)\n") do
   local line=""
   for word in paragraph:gmatch("%S+") do
    local candidate=line=="" and word or (line.." "..word)
