@@ -24,7 +24,7 @@ set "REPO=%~dp0..\.."
 cd /d "%REPO%"
 cl /nologo /O2 /MT /LD build\windows-x86\input_backend.c /link /DEF:build\windows-x86\input_backend.def /MACHINE:X86 dinput8.lib dxguid.lib /OUT:vendor\win32\LuaNESPlusInput.dll
 if errorlevel 1 (
-  echo ERROR: DirectInput helper compilation or linking failed. Check the compiler output and verify the Windows SDK DirectInput headers and x86 libraries (dinput8.lib, dxguid.lib) are installed.
+  echo ERROR: DirectInput helper compilation or linking failed. Check compiler output and verify the Windows SDK DirectInput headers and x86 libraries are installed.
   exit /b 1
 )
 set "RES="
