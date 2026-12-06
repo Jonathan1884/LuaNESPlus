@@ -19,6 +19,8 @@ M.key_for=key_for
 local function profile_path(game)
  local root,err=Paths.get_app_data_dir()
  if not root then return nil,err end
+ local root_ok,root_error=Paths.ensure_directory(root)
+ if not root_ok then return nil,root_error end
  local directory=root.."\\games"
  local ok,why=Paths.ensure_directory(directory)
  if not ok then return nil,why end
