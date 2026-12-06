@@ -837,6 +837,11 @@ function Triangle:clock_length_counter()
   end
 end
 
+-- Explicit channel status query used by APU register $4015.
+function Triangle:status()
+  return self.length_counter ~= nil and self.length_counter.count > 0
+end
+
 function Triangle:sample()
   if self.is_active then
     local sum = self.timer
