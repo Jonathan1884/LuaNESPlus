@@ -727,7 +727,8 @@ function MMC3:poke_8000(_addr, data)
 
     if prg_bank_swap ~= self.prg_bank_swap then
         self.prg_bank_swap = prg_bank_swap
-        UTILS.swapRanges(self.prg_ref, 0x8000, 0xc000)
+        -- MMC3 swaps the two 8 KiB PRG windows at $8000 and $C000.
+        UTILS.swapRanges(self.prg_ref, 0x8000, 0xc000, 0x2000)
     end
 
     if chr_bank_swap ~= self.chr_bank_swap then
