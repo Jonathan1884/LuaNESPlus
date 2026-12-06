@@ -21,6 +21,8 @@ with Palette color patches. Audio may still be buggy and graphics will be
 glitchy on major complicated titles like Super Mario Bros. 3, however
 more basic games like Tetris and Super Mario Bros. 1 will run okay.
 
+Vulkan & DirectX 11, OpenAL Audio will all come in a future version.
+
 ---
 
 *Thank you for checking out LuaNESPlus!*
