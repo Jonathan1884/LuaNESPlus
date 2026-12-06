@@ -12,6 +12,7 @@ local Emulator=require("app.emulator")
 local Profiles=require("app.game_profiles")
 local GameProperties=require("app.game_properties")
 local InputEditor=require("app.input_editor")
+local InputCapture=require("app.input_capture")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
@@ -370,30 +371,54 @@ function Gui:draw_controllers()
  local backend_labels={sdl="SDL Gamepad",xinput="XInput",dinput="DirectInput",keyboard_mouse="Keyboard + Mouse"}
  self:dropdown(28,166,300,"Input Backend",backend_labels[self.prefs.input_backend] or "SDL Gamepad",
   {{label="SDL Gamepad",value="sdl"},{label="XInput",value="xinput"},{label="DirectInput",value="dinput"},{label="Keyboard + Mouse",value="keyboard_mouse"}},
-  function(v) self.prefs.input_backend=v.value; self.capture=nil; self.status="Input source changed to "..backend_labels[v.value]..". Windows controller APIs are currently accessed through SDL's device layer." end)
+  function(v)
+   self.prefs.input_backend=v.value; self.capture=nil
+   self.last_gamepad_buttons=nil; self.last_gamepad_axes=nil
+   self.status="Input source changed to "..backend_labels[v.value]..". Only the selected backend is polled."
+  end)
  self:label(28,260,"Keyboard bindings",C.muted)
  for i,key in ipairs({"up","down","left","right","select","start","b","a"}) do
   local col=(i-1)%4; local row=math.floor((i-1)/4)
   self:button(28+col*220,296+row*58,200,42,key:upper().." : "..self:fit(self.prefs.bindings[key],150),
-   function() self.capture=key; self.status="Press a key or gamepad button for "..key:upper() end,self.capture==key)
+   function()
+    self.capture=key; self.last_gamepad_buttons=nil; self.last_gamepad_axes=nil
+    self.status="Press a button, move a stick past 0.90, or squeeze a trigger past 0.90 for "..key:upper()
+   end,self.capture==key)
   self.hits[#self.hits].binding=key
  end
- local devices=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:list() or {}
+ local devices=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:list(self.prefs.input_backend) or {}
  self:label(28,442,"Detected gamepads: "..#devices,C.ink)
  for i,name in ipairs(devices) do self:label(28,472+(i-1)*24,name,C.muted) end
- local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
+ local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll(self.prefs.input_backend) or nil
  if state then
-  for name,pressed in pairs(state.buttons) do
+  for name,pressed in pairs(state.buttons or {}) do
    if pressed and not (self.last_gamepad_buttons and self.last_gamepad_buttons[name]) and self.capture then
     self.prefs.bindings[self.capture]="Gamepad:"..name
-    self.capture=nil; self:save(); self.status="Controller mapping saved."
+    self.capture=nil; self:save(); self.status="Controller button mapping saved."
+    break
    end
   end
-  self.last_gamepad_buttons=state.buttons
-  self:label(480,442,"Detected controller buttons:",C.ink)
+  if self.capture then
+   local chosen=InputCapture.choose(self.last_gamepad_axes,state.axes,0.90)
+   if chosen then
+    self.prefs.bindings[self.capture]=chosen
+    self.capture=nil; self:save()
+    self.status="Analog mapping saved: "..chosen.." (first direction above 0.90)."
+   end
+  end
+  self.last_gamepad_buttons=state.buttons or {}
+  self.last_gamepad_axes=state.axes or {}
+  self:label(480,442,"Live controller inputs:",C.ink)
   local shown={}
-  for name,pressed in pairs(state.buttons) do if pressed then shown[#shown+1]=name end end
+  for name,pressed in pairs(state.buttons or {}) do if pressed then shown[#shown+1]=name end end
+  table.sort(shown)
   self:label(480,472,#shown>0 and table.concat(shown,", ") or "No buttons pressed",C.muted)
+  local active_axes={}
+  for name,value in pairs(state.axes or {}) do if math.abs(value or 0)>0.05 then active_axes[#active_axes+1]=name.." "..string.format("%.2f",value) end end
+  table.sort(active_axes)
+  self:label(480,506,#active_axes>0 and table.concat(active_axes,", ") or "Axes centered",C.muted)
+ elseif self.p.gamepads and self.p.gamepads.error and self.p.gamepads:error(self.prefs.input_backend) then
+  self:label(28,506,"Backend unavailable: "..tostring(self.p.gamepads:error(self.prefs.input_backend)),{180,65,65},nil,900)
  end
  self:label(28,688,self.status,C.muted)
 end
@@ -536,13 +561,32 @@ function Gui:input_values()
   "left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right",
   "left-stick-x-","left-stick-x+","left-stick-y-","left-stick-y+",
   "right-stick-x-","right-stick-x+","right-stick-y-","right-stick-y+","left-trigger","right-trigger"}
+ local known={}
  for _,name in ipairs(gamepad_buttons) do
+  known[name]=true
   local value=state and state.buttons and state.buttons[name] and 1 or 0
   local key="Gamepad:"..name
-  values[key]=value
-  inputs[#inputs+1]={name=key,value=value}
+  values[key]=value; inputs[#inputs+1]={name=key,value=value}
+ end
+ if state and state.buttons then
+  local extras={}
+  for name in pairs(state.buttons) do if not known[name] then extras[#extras+1]=name end end
+  table.sort(extras)
+  for _,name in ipairs(extras) do
+   local key="Gamepad:"..name
+   local value=state.buttons[name] and 1 or 0
+   values[key]=value; inputs[#inputs+1]={name=key,value=value}
+  end
  end
  local axes={"left_x","left_y","right_x","right_y","left_trigger","right_trigger"}
+ local axis_seen={}
+ for _,name in ipairs(axes) do axis_seen[name]=true end
+ if state and state.axes then
+  local extras={}
+  for name in pairs(state.axes) do if not axis_seen[name] then extras[#extras+1]=name end end
+  table.sort(extras)
+  for _,name in ipairs(extras) do axes[#axes+1]=name end
+ end
  for _,name in ipairs(axes) do
   local axis=state and state.axes and tonumber(state.axes[name]) or 0
   local positive="Axis:"..name.."+"
