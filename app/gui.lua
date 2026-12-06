@@ -251,7 +251,7 @@ function Gui:draw_games()
   local bg=(i%2==0) and C.row or C.white
   self.p:rect(12,y,1096,rowh-1,bg[1],bg[2],bg[3])
   self:label(26,y+8,"NES",C.muted)
-  if not self.p:draw_image(g.banner_path or "assets/banners/nes.png",126,y+3,100,27) then self.p:rect(126,y+3,100,27,220,222,226) end
+  if not self.p:draw_image(g.banner_path or "assets/banners/nes.png",163,y+3,27,27) then self.p:rect(163,y+3,27,27,220,222,226) end
   self:label(238,y+8,g.title,C.ink)
   self:label(650,y+8,g.region or "Unknown",C.muted)
   self:label(790,y+8,g.format or "ROM",C.muted)
