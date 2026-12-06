@@ -17,7 +17,7 @@ end
 function M.new(platform,game,profile,on_save,on_close)
  local self=setmetatable({p=platform,game=game,profile=profile or Profiles.load(game),tab="Title",editing=false,
   title=(profile and profile.title_mode=="manual" and profile.title) or game.title or game.auto_title or "",
-  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil,pending_delete=nil},M)
+  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil,pending_delete=nil,pending_created=nil},M)
  local win=platform.sdl.SDL_CreateWindow("Game Properties — "..tostring(game.title),760,620,0x20)
  if win==nil then return nil,"Could not create Game Properties window: "..tostring(platform.sdl.SDL_GetError()) end
  local renderer=platform.sdl.SDL_CreateRenderer(win,"software")
@@ -30,6 +30,7 @@ function M.new(platform,game,profile,on_save,on_close)
 end
 function M:close()
  if not self.window then return end
+ if self.pending_created then FS.delete_file(self.pending_created); self.pending_created=nil end
  if self.p.sdl.SDL_StopTextInput then self.p.sdl.SDL_StopTextInput(self.window) end
  for _,texture in pairs(self.images) do self.p.sdl.SDL_DestroyTexture(texture) end
  self.images={}
@@ -149,6 +150,8 @@ function M:choose_custom_banner()
  local copied,copy_error=FS.copy_file(path,target)
  if not copied then self.status="Could not copy custom banner: "..tostring(copy_error); return end
  local previous=self.profile.custom_banner
+ if self.pending_created and self.pending_created~=target then FS.delete_file(self.pending_created) end
+ if previous~=target then self.pending_created=target end
  self.profile.banner="custom"; self.profile.custom_banner=target
  if previous and previous~=target and previous:match("^assets/banners/custom_[%x]+_[%x]+%.png$") then self.pending_delete=previous end
  self.status="Custom banner copied to assets/banners."
@@ -161,6 +164,8 @@ function M:save()
  local ok,err=Profiles.save(self.game,self.profile)
  if not ok then self.status="Could not save game properties: "..tostring(err); return end
  if self.pending_delete and self.pending_delete~=self.profile.custom_banner then FS.delete_file(self.pending_delete) end
+ if self.pending_created and self.pending_created~=self.profile.custom_banner then FS.delete_file(self.pending_created) end
+ self.pending_created=nil
  Profiles.apply(self.game,self.profile)
  if self.on_save then self.on_save(self.game,self.profile) end
  self:close()
