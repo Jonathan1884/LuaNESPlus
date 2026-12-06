@@ -5,10 +5,6 @@ local M={}
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
-local BUTTONS={
- a=Pad.A,b=Pad.B,select=Pad.SELECT,start=Pad.START,
- up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
-}
 local GAMEPAD_DEFAULT={
  a="south",b="east",select="back",start="start",
  up="dpad-up",down="dpad-down",left="dpad-left",right="dpad-right"
