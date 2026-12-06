@@ -374,7 +374,11 @@ function Gui:draw_controllers()
   function(v)
    self.prefs.input_backend=v.value; self.capture=nil
    self.last_gamepad_buttons=nil; self.last_gamepad_axes=nil
-   self.status="Input source changed to "..backend_labels[v.value]..". Only the selected backend is polled."
+   if self.p.gamepads and self.p.gamepads.set_backend then
+    local ok,why=self.p.gamepads:set_backend(v.value)
+    if not ok then self.status="Could not activate "..backend_labels[v.value]..": "..tostring(why); self:save(); return end
+   end
+   self.status="Input source changed to "..backend_labels[v.value]..". Only this backend is active."
   end)
  self:label(28,260,"Keyboard bindings",C.muted)
  for i,key in ipairs({"up","down","left","right","select","start","b","a"}) do
