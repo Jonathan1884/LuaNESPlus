@@ -692,7 +692,7 @@ end
 -- 0xe000..0xffff: 3 3
 function MMC3:update_prg(addr, bank)
     bank = bank % (#self.prg_banks)
-    if self.prg_bank_swap and band(addr[13], 0x2000) == 0 then
+    if self.prg_bank_swap and band(addr, 0x2000) == 0 then
         addr = bxor(addr, 0x4000)
     end
     --self.prg_ref[1 + bank] = self.prg_banks[1 + bank]
