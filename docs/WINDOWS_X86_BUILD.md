@@ -194,7 +194,9 @@ On the Controller page, click a NES binding and then press a button or move a
 stick / trigger. Analog capture selects the first axis direction to cross
 strictly above 0.90 (or below -0.90); a 0.89 value does not qualify. The saved
 axis remains analog during emulation and can be combined with other inputs
-using NOT, AND, XOR and OR. Run `luajit tests/test_input_capture.lua` for
+using NOT, AND, XOR and OR. Some DirectInput controllers expose both triggers
+on one shared axis; map its positive and negative directions separately.
+XInput exposes its two triggers independently. Run `luajit tests/test_input_capture.lua` for
 threshold regression coverage. These Windows-native adapters and the GUI still
 require a Windows x86 build and hardware smoke test.
 
