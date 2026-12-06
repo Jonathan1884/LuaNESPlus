@@ -31,7 +31,7 @@ foreach ($fallback in @("NotoSansCJK-Regular.ttc", "NotoSansArabic-Regular.ttf",
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item $out -ItemType Directory -Force | Out-Null
 New-Item (Join-Path $out "jit") -ItemType Directory -Force | Out-Null
-Get-ChildItem $runtime -Filter "*.dll" -File | Copy-Item -Destination $out
+Get-ChildItem $runtime -Filter "*.dll" -File | Where-Object { $_.Name -ne "LuaNESPlusInput.dll" } | Copy-Item -Destination $out
 foreach ($exe in @("LuaNESPlus.exe", "luajit.exe")) {
     Copy-Item (Join-Path $runtime $exe) $out
 }
