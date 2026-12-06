@@ -110,9 +110,12 @@ function PPU.configure_timing(region)
     PPU.TIMING_REGION = region
     PPU.MASTER_CLOCK_HZ = CPU.MASTER_CLOCK_HZ
     PPU.PPU_CLOCK_HZ = CPU.PPU_CLOCK_HZ
-    -- Approximate RP2C02 I/O bus charge decay (600 ms), measured in the
-    -- region-specific master-clock timebase.
-    PPU.IO_LATCH_DECAY_CLOCKS = CPU.MASTER_CLOCK_HZ * 0.6
+    -- The RP2C02 I/O data bus is a dynamic latch. Hardware measurements
+    -- place the first observable bit decay in roughly the 3-30 ms range.
+    -- Use the conservative end of that range rather than retaining charge
+    -- for hundreds of milliseconds. This remains an approximation: exact
+    -- decay varies with chip temperature and individual bus lines.
+    PPU.IO_LATCH_DECAY_CLOCKS = CPU.MASTER_CLOCK_HZ * 0.030
     PPU.DOTS_PER_CPU_CYCLE = CPU.PPU_DOTS_PER_CPU_CYCLE
     PPU.RP2C02_CC = profile.ppu_divider
     PPU.RP2C02_HACTIVE = PPU.RP2C02_CC * 256
@@ -817,6 +820,9 @@ end
 
 -- OAMDATA (read)
 function PPU:peek_2004(_addr)
+    -- Every CPU-visible PPU register access is synchronized to the PPU,
+    -- including OAMDATA reads during blanking.
+    self:update(RP2C02_CC)
     self:update_io_latch()
     if
         not self.any_show or
@@ -825,7 +831,6 @@ function PPU:peek_2004(_addr)
     then
         self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
     else
-        self:update(RP2C02_CC)
         self:drive_io_latch(self.sp_latch)
     end
     return self.io_latch
@@ -952,6 +957,8 @@ function PPU:poke_2xxx(_addr, data)
 end
 
 function PPU:peek_2xxx(_addr)
+    -- Write-only register reads still occupy a real CPU/PPU bus cycle.
+    self:update(RP2C02_CC)
     return self:update_io_latch()
 end
 
