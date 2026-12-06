@@ -9,6 +9,9 @@ local FileDialog=require("app.file_dialog")
 local Formats=require("app.rom_formats")
 local Metadata=require("app.rom_metadata")
 local Emulator=require("app.emulator")
+local Profiles=require("app.game_profiles")
+local GameProperties=require("app.game_properties")
+local InputEditor=require("app.input_editor")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
@@ -23,8 +26,8 @@ function Gui.new(platform,settings_path)
   p=platform,path=settings_path,setup=setup,stage=setup.stage,
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
-  games={},status="",hits={},capture=nil,open_dropdown=nil,
-  slider=nil,slider_drag=false,scroll=0,selected=nil,input_editor=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
+  games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},
+  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
@@ -87,7 +90,9 @@ function Gui:line_count(s,maxw)
  return math.max(1,count)
 end
 function Gui:hit(x,y,w,h,fn)
- self.hits[#self.hits+1]={x=x,y=y,w=w,h=h,fn=fn}
+ local item={x=x,y=y,w=w,h=h,fn=fn}
+ self.hits[#self.hits+1]=item
+ return item
 end
 function Gui:button(x,y,w,h,s,fn,active,quiet)
  if self.p.text_width then w=math.max(w,math.min(self.p:text_width(tostring(s))+24,1120-x-12)) end
@@ -163,16 +168,16 @@ function Gui:scan()
  local db=Metadata.load_dat("assets/dat/nes-roms.dat")
  for _,entry in ipairs(results) do
   local fallback=entry.member or entry.path:match("([^/\\]+)$") or entry.path
+  local auto_title=fallback:gsub("%.[^%.]+$","")
   local meta=Metadata.read(entry.path,FS.read_file)
+  local game
   if meta then
-   meta=Metadata.resolve(meta,db,fallback)
-   self.games[#self.games+1]={
-    title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,
-    region=meta.region,crc32=meta.crc32,format=meta.format
-   }
+   meta=Metadata.resolve(meta,db,auto_title)
+   game={title=meta.title,auto_title=meta.title,path=entry.path,member=entry.member,kind=entry.kind,region=meta.region,crc32=meta.crc32,format=meta.format}
   else
-   self.games[#self.games+1]={title=fallback,path=entry.path,kind=entry.kind,region="Unknown"}
+   game={title=auto_title,auto_title=auto_title,path=entry.path,member=entry.member,kind=entry.kind,region="Unknown"}
   end
+  self.games[#self.games+1]=Profiles.apply(game,Profiles.load(game))
  end
  table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
  self.status=#self.games.." game(s) found."
@@ -246,12 +251,13 @@ function Gui:draw_games()
   local bg=(i%2==0) and C.row or C.white
   self.p:rect(12,y,1096,rowh-1,bg[1],bg[2],bg[3])
   self:label(26,y+8,"NES",C.muted)
-  self.p:rect(126,y+3,100,27,220,222,226)
+  if not self.p:draw_image(g.banner_path or "assets/banners/nes.png",163,y+3,27,27) then self.p:rect(163,y+3,27,27,220,222,226) end
   self:label(238,y+8,g.title,C.ink)
   self:label(650,y+8,g.region or "Unknown",C.muted)
   self:label(790,y+8,g.format or "ROM",C.muted)
   self:label(920,y+8,g.crc32 or "—",C.muted)
-  self:hit(12,y,1096,rowh,function(e) self.selected=g; if e and (e.clicks or 0)>=2 then self:launch_game(g) else self.status="Selected: "..g.title end end)
+  local game_hit=self:hit(12,y,1096,rowh,function(e) self.selected=g; if e and (e.clicks or 0)>=2 then self:launch_game(g) else self.status="Selected: "..g.title end end)
+  game_hit.game=g
  end
  self.p:line(0,674,1120,0,C.line)
  self:label(16,688,#self.games.." game(s) in your collection",C.muted)
@@ -389,7 +395,6 @@ function Gui:draw_controllers()
   for name,pressed in pairs(state.buttons) do if pressed then shown[#shown+1]=name end end
   self:label(480,472,#shown>0 and table.concat(shown,", ") or "No buttons pressed",C.muted)
  end
- if self.input_editor then self:draw_input_editor() end
  self:label(28,688,self.status,C.muted)
 end
 function Gui:open_rom()
@@ -397,48 +402,32 @@ function Gui:open_rom()
  self.open_rom_pending=true
  local ok,path,dialog_error=pcall(FileDialog.choose,self.setup.games_directory)
  self.open_rom_pending=false
- if not ok then
-  self.status="Could not open ROM picker: "..tostring(path)
-  return
- end
+ if not ok then self.status="Could not open ROM picker: "..tostring(path); return end
  if not path then
   if dialog_error~="cancelled" then self.status=tostring(dialog_error or "File selection failed.") end
   return
  end
- if not Formats.is_rom(path) then
-  self.status="Please select a supported NES cartridge image (.nes, .fds, .nez, .unf or .unif)."
-  return
- end
+ if not Formats.is_rom(path) then self.status="Please select a supported NES cartridge image (.nes, .fds, .nez, .unf or .unif)."; return end
  local meta,read_error=Metadata.read(path,FS.read_file)
- if not meta then
-  self.status="Could not read ROM: "..tostring(read_error)
-  return
- end
- local fallback=path:gsub("[/\\\\]+","/"):match("([^/]+)$") or path
- meta=Metadata.resolve(meta,Metadata.load_dat("assets/dat/nes-roms.dat"),fallback)
- local game={
-  title=meta.title,path=path,kind="rom",region=meta.region,
-  crc32=meta.crc32,format=meta.format
- }
+ if not meta then self.status="Could not read ROM: "..tostring(read_error); return end
+ local fallback=path:gsub("[/\\]+","/"):match("([^/]+)$") or path
+ local auto_title=fallback:gsub("%.[^%.]+$","")
+ meta=Metadata.resolve(meta,Metadata.load_dat("assets/dat/nes-roms.dat"),auto_title)
+ local game={title=meta.title,auto_title=meta.title,path=path,kind="rom",region=meta.region,crc32=meta.crc32,format=meta.format}
+ game=Profiles.apply(game,Profiles.load(game))
  local found=false
  for i,entry in ipairs(self.games) do
-  if entry.path==path and not entry.member then
-   self.games[i]=game
-   found=true
-   break
-  end
+  if entry.path==path and not entry.member then self.games[i]=game; found=true; break end
  end
  if not found then self.games[#self.games+1]=game end
  table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
- self.selected=game
- self.page="Games"
- self:launch_game(game)
+ self.selected=game; self.page="Games"; self:launch_game(game)
 end
 function Gui:launch_game(game)
  if not game or type(game.path)~="string" then self.status="No valid cartridge selected."; return end
  if game.member then self.status="This archive entry must be extracted before it can be launched."; return end
  self:stop_game(false)
- local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs)
+ local ok,core_or_error=pcall(Emulator.new,game.path,self.p,self.prefs,game.region_override)
  if not ok then
   self.core=nil
   self.status="Could not start "..tostring(game.title)..": "..tostring(core_or_error)
@@ -470,42 +459,6 @@ function Gui:update()
   self:stop_game(false)
   self.status="Emulation stopped after an error: "..tostring(err)
  end
-end
-function Gui:draw_input_editor()
- local ed=self.input_editor
- local x,y,w,h=250,190,650,440
- self.p:rounded_rect(x,y,w,h,6,{255,255,255},{190,198,208})
- self.p:rect(x+1,y+1,w-2,38,246,247,249)
- self:label(x+16,y+12,"Input expression: "..ed.binding,C.ink)
- self:label(x+16,y+52,"Operator",C.muted)
- for i,op in ipairs({"OR","AND","XOR","NOT"}) do
-  local xx=x+16+(i-1)*82
-  self:button(xx,y+76,72,30,op,function() ed.operator=op; ed.operator_selected=true end,ed.operator==op)
- end
- self:label(x+16,y+124,"Detected inputs (click to add)",C.muted)
- local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
- local inputs={}
- if state then
-  for name,pressed in pairs(state.buttons or {}) do inputs[#inputs+1]={name="Gamepad:"..name,value=pressed and "1" or "0"} end
-  for name,value in pairs(state.axes or {}) do inputs[#inputs+1]={name="Axis:"..name,value=string.format("%.3f",value)} end
- end
- table.sort(inputs,function(a,b) return a.name<b.name end)
- local colh=25
- for i,item in ipairs(inputs) do
-  local col=(i-1)%2; local row=math.floor((i-1)/2)
-  local xx=x+16+col*310; local yy=y+154+row*colh
-  if yy<y+h-48 then
-   self:label(xx,yy,item.name,C.ink); self:label(xx+230,yy,item.value,C.muted)
-   self:hit(xx,yy,292,colh,function()
-    local old=self.prefs.bindings[ed.binding] or ""
-    if ed.operator=="NOT" then self.prefs.bindings[ed.binding]="NOT("..item.name..")"
-    elseif old=="" or old==item.name then self.prefs.bindings[ed.binding]=item.name
-    else self.prefs.bindings[ed.binding]=ed.operator.."("..old..","..item.name..")" end
-    self:save(); self.input_editor=nil; self.status="Input expression saved."
-   end)
-  end
- end
- self:button(x+w-112,y+h-40,96,28,"Close",function() self.input_editor=nil end,false,true)
 end
 function Gui:apply_video_backend(backend,names)
  local ok,why=self.p:set_video_backend(backend,{glsl=self.prefs.opengl_glsl})
@@ -558,6 +511,63 @@ function Gui:draw_jit_cache_warning()
   self.status="JIT cache size set to "..value..". It is applied the next time a cartridge starts."
  end,true)
 end
+function Gui:input_values()
+ local values={}
+ local inputs={}
+ local keys={"W","A","S","D","I","Return","P","O","Space","Up","Down","Left","Right","J","K","L","U"}
+ for _,name in ipairs(keys) do
+  local value=(self.keyboard_state and self.keyboard_state[name]) and 1 or 0
+  local key="Key:"..name
+  values[key]=value; values[name]=value
+  inputs[#inputs+1]={name=key,value=value}
+ end
+ local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
+ local gamepad_buttons={"south","east","west","north","back","guide","start","left-stick","right-stick",
+  "left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right",
+  "left-stick-x-","left-stick-x+","left-stick-y-","left-stick-y+",
+  "right-stick-x-","right-stick-x+","right-stick-y-","right-stick-y+","left-trigger","right-trigger"}
+ for _,name in ipairs(gamepad_buttons) do
+  local value=state and state.buttons and state.buttons[name] and 1 or 0
+  local key="Gamepad:"..name
+  values[key]=value
+  inputs[#inputs+1]={name=key,value=value}
+ end
+ local axes={"left_x","left_y","right_x","right_y","left_trigger","right_trigger"}
+ for _,name in ipairs(axes) do
+  local axis=state and state.axes and tonumber(state.axes[name]) or 0
+  local positive="Axis:"..name.."+"
+  local negative="Axis:"..name.."-"
+  values[positive]=math.max(0,axis)
+  values[negative]=math.max(0,-axis)
+  inputs[#inputs+1]={name=positive,value=values[positive]}
+  if name~="left_trigger" and name~="right_trigger" then inputs[#inputs+1]={name=negative,value=values[negative]} end
+ end
+ table.sort(inputs,function(a,b) return a.name<b.name end)
+ return inputs
+end
+function Gui:open_input_editor(binding)
+ if self.input_editor_window then self.input_editor_window:close() end
+ local expression=self.prefs.bindings[binding] or ""
+ local window,err=InputEditor.new(self.p,binding,expression,function() return self:input_values() end,
+  function(name,value)
+   self.prefs.bindings[name]=value
+   self:save()
+   self.status="Saved input expression for "..name:upper().."."
+  end,function() self.input_editor_window=nil end)
+ if not window then self.status=tostring(err); return end
+ self.input_editor_window=window
+end
+function Gui:open_game_properties(game)
+ if self.game_properties then self.game_properties:close() end
+ local source=game.profile or Profiles.load(game)
+ local profile={}; for key,value in pairs(source) do profile[key]=value end
+ local window,err=GameProperties.new(self.p,game,profile,function(updated)
+  self.selected=updated
+  self.status="Saved properties for "..updated.title.."."
+ end,function() self.game_properties=nil end)
+ if not window then self.status=tostring(err); return end
+ self.game_properties=window
+end
 function Gui:draw()
  self.hits={}; self.slider=nil
  self.p:begin()
@@ -570,9 +580,38 @@ function Gui:draw()
  self:draw_software_warning()
  self:draw_jit_cache_warning()
  self.p:present()
+ if self.game_properties then self.game_properties:draw() end
+ if self.input_editor_window then self.input_editor_window:draw() end
 end
 function Gui:handle(e)
  if e.type=="quit" then return false end
+ if e.type=="input_editor_closed" then
+  if self.input_editor_window then self.input_editor_window:close() end
+  self.input_editor_window=nil
+  return true
+ end
+ if e.type=="input_editor_mouse_down" or e.type=="input_editor_key_down" or e.type=="input_editor_key_up" or e.type=="input_editor_text_input" or e.type=="input_editor_wheel" then
+  if self.input_editor_window then
+   local kind=e.type:gsub("^input_editor_","")
+   local mapped={mouse_down="mouse_down",key_down="key_down",key_up="key_up",text_input="text_input",wheel="mouse_wheel"}
+   if kind=="key_down" or kind=="key_up" then self.keyboard_state[e.name]=kind=="key_down" end
+   self.input_editor_window:handle({type=mapped[kind] or kind,x=e.x,y=e.y,name=e.name,text=e.text})
+  end
+  return true
+ end
+ if e.type=="game_properties_closed" then
+  if self.game_properties then self.game_properties:close() end
+  self.game_properties=nil
+  return true
+ end
+ if e.type=="game_properties_mouse_down" or e.type=="game_properties_key_down" or e.type=="game_properties_text_input" or e.type=="game_properties_wheel" then
+  if self.game_properties then
+   local kind=e.type:gsub("^game_properties_","")
+   local mapped={mouse_down="mouse_down",key_down="key_down",text_input="text_input",wheel="mouse_wheel"}
+   self.game_properties:handle({type=mapped[kind] or kind,x=e.x,y=e.y,name=e.name,text=e.text})
+  end
+  return true
+ end
  if e.type=="mouse_down" then
   self.mouse_down=true
   for i=#self.hits,1,-1 do
@@ -583,6 +622,7 @@ function Gui:handle(e)
   local open=self.open_dropdown
   open.offset=clamp((open.offset or 0)-math.floor(e.y or 0),0,math.max(0,#open.choices-6))
  elseif e.type=="key_down" or e.type=="key_up" then
+  self.keyboard_state[e.name]=e.type=="key_down"
   if self.core then self.core:set_key(e.name,e.type=="key_down") end
   if e.type=="key_down" and self.capture and self.prefs.input_backend=="keyboard_mouse" then
    self.prefs.bindings[self.capture]=e.name; self.capture=nil; self:save(); self.status="Mapping saved."
@@ -592,8 +632,10 @@ function Gui:handle(e)
  elseif e.type=="mouse_right" then
   for i=#self.hits,1,-1 do
    local h=self.hits[i]
-   if h.binding and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
-    self.input_editor={binding=h.binding,operator="OR"}; break
+   if h.game and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+    self.selected=h.game; self:open_game_properties(h.game); break
+   elseif h.binding and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+    self:open_input_editor(h.binding); break
    end
   end
  elseif e.type=="mouse_up" then

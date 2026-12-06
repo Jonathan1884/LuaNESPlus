@@ -105,7 +105,7 @@ function NES:new(opts)
     if opts.region ~= nil and
         (type(opts.region) ~= "string" or not CPU.TIMING_PROFILES[opts.region])
     then
-        error("NES:new opts.region must be NTSC or PAL", 2)
+        error("NES:new opts.region must be NTSC, PAL or Dendy", 2)
     end
 
     local detected_region = ROM.detect_region(conf.romfile)

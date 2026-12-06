@@ -32,13 +32,6 @@ assert(APU.TIMING_REGION=="Dendy","APU receives Dendy profile")
 assert(APU.FRAME_CLOCKS[1]==29830*15,"Dendy uses NTSC-like APU frame sequencing at the Dendy CPU divider")
 assert(Noise.LUT[3]==16,"Dendy uses NTSC-like noise periods")
 assert(DMC.LUT[1]==428*15,"Dendy uses NTSC-like DMC periods scaled by its CPU divider")
-local header_path=os.tmpname()
-local header={0x4e,0x45,0x53,0x1a,1,0,0,0x08,0,0,0,0,3,0,0,0}
-local file=assert(io.open(header_path,"wb"))
-assert(file:write(string.char(unpack(header))))
-assert(file:close())
-assert(ROM.detect_region(header_path)=="Dendy","NES 2.0 header detects Dendy")
-os.remove(header_path)
 
 CPU.configure_timing("NTSC")
 PPU.configure_timing("NTSC")

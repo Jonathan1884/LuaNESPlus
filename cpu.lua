@@ -14,7 +14,7 @@ local DISPATCH
 CPU._mt = { __index = CPU }
 
 -- Exact master-clock ratios from the console crystal definitions.
--- NTSC: 236.25 MHz / 11; PAL: 425.6274 MHz / 16.
+-- NTSC: 236.25 MHz / 11; PAL/Dendy: 425.6274 MHz / 16.
 -- CPU.CLK remains integer master-clock ticks because bus and PPU events
 -- occur on discrete hardware clock edges.
 CPU.TIMING_PROFILES = {
@@ -28,6 +28,12 @@ CPU.TIMING_PROFILES = {
         master_clock_numerator = 425627400,
         master_clock_denominator = 16,
         cpu_divider = 16,
+        ppu_divider = 5
+    },
+    Dendy = {
+        master_clock_numerator = 425627400,
+        master_clock_denominator = 16,
+        cpu_divider = 15,
         ppu_divider = 5
     }
 }
