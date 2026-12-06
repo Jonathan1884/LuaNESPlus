@@ -186,7 +186,7 @@ function ROM.detect_region(filename)
     end
     local header = inp:read(16) or ""
     assert(inp:close())
-    if #header < 16 or header:sub(1, 4) ~= "NES\\x1a" then
+    if #header < 16 or header:sub(1, 4) ~= "NES\x1a" then
         error("Invalid or incomplete iNES header", 2)
     end
 
