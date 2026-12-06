@@ -6,13 +6,17 @@ The same x86 package is intended to run on 32-bit Windows and on 64-bit Windows
 through WoW64.
 
 The emulator core remains Lua modules (CPU, PPU, APU, ROM/mappers, palette and
-controller logic). The standalone UI is built with SDL3 and SDL_ttf through
+controller logic). The standalone UI is built with SDL3, SDL_ttf and SDL3_image through
 LuaJIT FFI. LÖVE is no longer a runtime dependency of the standalone target.
 
 ## Current status
 
 The SDL3 application has a Dolphin-inspired library table, keyboard/gamepad
-input, and a separate game-output window. Selecting a raw supported cartridge
+input, and a separate game-output window. Right-clicking a library game opens
+per-game Properties for automatic/manual titles, preset or custom 200×200 PNG
+banners, and automatic/NTSC/PAL/Dendy timing. Right-clicking a controller
+binding opens a separate visual expression editor with live 0–1 input meters
+and NOT/AND/XOR/OR operators. Selecting a raw supported cartridge
 and pressing Play (or double-clicking its library row) now constructs the NES
 core, resets the CPU/PPU/mapper, advances one emulated frame per frontend tick,
 and presents the PPU's 256x240 output through the selected SDL software/OpenGL
