@@ -160,6 +160,8 @@ function CPU:fetch(addr)
     -- Unmapped/open-bus reads retain the last value on the 2A03 data bus.
     -- Every real read updates the internal bus latch, including opcode,
     -- operand, dummy and DMA reads.
+    self.bus_addr = addr
+    self.bus_rw = "read"
     local value = self._fetch[addr](addr)
     if value ~= nil then
         self.data = band(value, 0xff)
@@ -174,6 +176,8 @@ function CPU:store(addr, value)
     -- The CPU's write cycle drives all eight data-bus bits.
     value = band(value, 0xff)
     self.data = value
+    self.bus_addr = addr
+    self.bus_rw = "write"
     -- Keep mapper/device callbacks from receiving values wider than a byte.
     return self._store[addr](addr, value)
 end
@@ -216,6 +220,8 @@ function CPU:reset()
     self.jammed = false
     self.data = 0
     self.addr = 0
+    self.bus_addr = nil
+    self.bus_rw = nil
     self.opcode = nil
 
     self._a = 0
@@ -482,7 +488,7 @@ function CPU:store_mem()
 end
 
 function CPU:store_zpg()
-    self.ram[self.addr] = self.data
+    self:store(self.addr, self.data)
 end
 
 ------ stack management ------
@@ -525,7 +531,7 @@ function CPU:zpg(read, write)
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[3]
 
-    self.data = read and self.ram[self.addr] or self.data
+    self.data = read and self:fetch(self.addr) or self.data
     self.clk = self.clk + ((read and write) and CLK[2] or 0)
     --[[
         if read then
@@ -548,7 +554,7 @@ function CPU:zpg_reg(indexed, read, write)
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[4]
 
-    self.data = read and self.ram[self.addr] or self.data
+    self.data = read and self:fetch(self.addr) or self.data
     self.clk = self.clk + ((read and write) and CLK[2] or 0)
     --[[
     if read then
@@ -610,7 +616,7 @@ function CPU:ind_x(read, write)
     local addr = self:fetch(self._pc) + self._x
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[5]
-    self.addr = bor(self.ram[band(addr, 0xff)], lshift(self.ram[band(addr + 1, 0xff)], 8))
+    self.addr = bor(self:fetch(band(addr, 0xff)), lshift(self:fetch(band(addr + 1, 0xff)), 8))
     return self:read_write(read, write)
 end
 
@@ -619,15 +625,15 @@ function CPU:ind_y(read, write)
     local addr = self:fetch(self._pc)
     self._pc = self._pc + 1
     local ram = self.ram
-    local indexed = ram[addr] + self._y
+    local indexed = self:fetch(addr) + self._y
     self.clk = self.clk + CLK[4]
     if write then
         self.clk = self.clk + CLK[1]
-        self.addr = lshift(ram[band(addr + 1, 0xff)], 8) + indexed
+        self.addr = lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed
         addr = self.addr - band(indexed, 0x100) -- for inlining fetch
         self:fetch(addr)
     else
-        self.addr = band(lshift(ram[band(addr + 1, 0xff)], 8) + indexed, 0xffff)
+        self.addr = band(lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed, 0xffff)
         if band(indexed, 0x100) ~= 0 then
             addr = band(self.addr - 0x100, 0xffff) -- for inlining fetch
             self:fetch(addr)
