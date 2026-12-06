@@ -104,7 +104,7 @@ function CPU:peek_ram(addr)
 end
 
 function CPU:poke_ram(addr, data)
-    self.ram[addr % RAM_SIZE] = data
+    self.ram[addr % RAM_SIZE] = band(data, 0xff)
 end
 
 -- read an addr (8 bit)
