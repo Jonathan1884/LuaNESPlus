@@ -288,12 +288,13 @@ function ROM:parse_header(buf, str)
     if console_type ~= 0 then
         error("VS System, PlayChoice, and extended-console cartridges are not supported")
     end
-    -- Implemented NES 2.0 board variants are validated by their mapper.
-    -- Do not silently treat unknown submappers as the default board.
-    local supported_submapper =
-        (mapper == 1 and (self.submapper == 0 or self.submapper == 5)) or
-        (mapper == 2 and (self.submapper == 0 or self.submapper == 1 or self.submapper == 2))
-    if self.submapper ~= 0 and not supported_submapper then
+    if mapper == 2 and (self.submapper == 1 or self.submapper == 2) then
+        -- UxROM bus-conflict variants are implemented below.
+    elseif mapper == 1 and self.submapper == 5 then
+        if prg_banks ~= 2 then
+            error("MMC1 submapper 5 requires exactly 32 KiB of fixed PRG-ROM")
+        end
+    elseif self.submapper ~= 0 then
         error(string.format("Mapper %d submapper %d is not supported", mapper, self.submapper))
     end
 
@@ -349,19 +350,13 @@ function UxROM:reset()
 end
 
 function UxROM:poke_8000(addr, data)
-    -- Submapper 2 models the discrete-logic bus conflict: the ROM byte
-    -- currently driven at the write address is ANDed with the CPU value.
+    -- NES 2.0 UxROM submapper 2 has discrete-logic bus conflicts:
+    -- the CPU's write value is ANDed with the ROM byte currently on the bus.
     if self.submapper == 2 then
-        data = band(data, self.prg_ref[addr + 1] or 0xff)
+        data = band(data, self.prg_ref[addr] or 0xff)
     end
-
-    -- The upper 16 KiB is hard-wired to the final bank. Only the lower
-    -- window is switchable. NES 2.0 UxROM uses the low four bank bits.
-    local switchable_banks = #self.prg_banks - 1
-    if switchable_banks < 1 then
-        return
-    end
-    local bank = (band(data, 0x0f) % switchable_banks) + 1
+    local bank_count = #self.prg_banks
+    local bank = (data % bank_count) + 1
     local selected = self.prg_banks[bank]
     for i = 1, 0x4000 do
         self.prg_ref[0x8000 + i] = selected[i]
@@ -506,6 +501,16 @@ function MMC1:update_nmt(nmt_mode)
 end
 
 function MMC1:update_prg(prg_mode, prg_bank, chr_bank_0)
+    -- SEROM/SHROM/SH1ROM (NES 2.0 mapper 1 submapper 5) hard-wire
+    -- PRG A14 to the CPU address bus: the 32 KiB image is not banked.
+    if self.submapper == 5 then
+        for i = 1, 0x4000 do
+            self.prg_ref[0x8000 + i] = self.prg_banks[1][i]
+            self.prg_ref[0xc000 + i] = self.prg_banks[2][i]
+        end
+        self.prg_mode, self.prg_bank, self.chr_bank_0 = prg_mode, prg_bank, chr_bank_0
+        return
+    end
     if prg_mode == self.prg_mode and prg_bank == self.prg_bank and chr_bank_0 == self.chr_bank_0 then
         return
     end

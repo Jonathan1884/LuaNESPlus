@@ -132,12 +132,11 @@ local function init_gl(self)
   local vs,fs=shader_source(self.backend)
   local function compile(kind,src)
    local id=g.CreateShader(kind)
-   -- Lua strings are not accepted as initializers for a const char*[1]
-   -- FFI array. Keep an explicit NUL-terminated buffer alive through the call.
-   local source_buffer=ffi.new("char[?]",#src+1)
-   ffi.copy(source_buffer,src,#src)
-   local csrc=ffi.new("const char *[1]")
-   csrc[0]=source_buffer
+   -- Explicitly copy Lua source into a C string before building char**.
+   local csrc=ffi.new("const char*[1]")
+   local source=ffi.new("char[?]",#src+1)
+   ffi.copy(source,src,#src)
+   csrc[0]=source
    g.ShaderSource(id,1,csrc,nil); g.CompileShader(id)
    local ok=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_COMPILE_STATUS,ok)
    if ok[0]==0 then
