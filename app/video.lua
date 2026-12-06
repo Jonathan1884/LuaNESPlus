@@ -149,7 +149,7 @@ local function init_gl(self)
  if self.backend=="opengl_21" then
   g.MatrixMode(C.GL_PROJECTION); g.LoadIdentity(); g.MatrixMode(C.GL_MODELVIEW); g.LoadIdentity()
  else
-  local vertices=ffi.new("float[16]",-1,-1,0,0, 1,-1,1,0, -1,1,0,1, 1,1,1,1)
+  local vertices=ffi.new("float[16]",-1,-1,0,1, 1,-1,1,1, -1,1,0,0, 1,1,1,0)
   g.GenVertexArrays(1,self.gl_vao); g.BindVertexArray(self.gl_vao[0])
   g.GenBuffers(1,self.gl_vbo); g.BindBuffer(C.GL_ARRAY_BUFFER,self.gl_vbo[0])
   g.BufferData(C.GL_ARRAY_BUFFER,ffi.sizeof(vertices),vertices,C.GL_STATIC_DRAW)
@@ -190,7 +190,7 @@ function M.new(platform,options)
   if ctx==nil then s.SDL_DestroyWindow(w); return nil,"Could not create "..backend.." context: "..err(s) end
   self.gl_context=ctx; s.SDL_GL_MakeCurrent(w,ctx)
   local ok,why=pcall(init_gl,self)
-  if not ok then s.SDL_GL_DeleteContext(ctx); s.SDL_DestroyWindow(w); return nil,tostring(why) end
+  if not ok then s.SDL_GL_DestroyContext(ctx); s.SDL_DestroyWindow(w); return nil,tostring(why) end
  end
  return self
 end
@@ -263,7 +263,7 @@ function M:shutdown()
  local s=self.platform.sdl
  if self.frame_texture then s.SDL_DestroyTexture(self.frame_texture); self.frame_texture=nil end
  if self.game_renderer then s.SDL_DestroyRenderer(self.game_renderer); self.game_renderer=nil end
- if self.gl_context then s.SDL_GL_DeleteContext(self.gl_context); self.gl_context=nil end
+ if self.gl_context then s.SDL_GL_DestroyContext(self.gl_context); self.gl_context=nil end
  if self.game_window then s.SDL_DestroyWindow(self.game_window); self.game_window=nil end
  self.source_buffer=nil; self.rgba_buffer=nil
 end
