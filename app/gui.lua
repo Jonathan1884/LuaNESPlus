@@ -26,7 +26,7 @@ function Gui.new(platform,settings_path)
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
-  local ok,why=platform:set_video_backend(self.prefs.video_backend)
+  local ok,why=platform:set_video_backend(self.prefs.video_backend,{glsl=self.prefs.opengl_glsl})
   if not ok then self.status="Video backend unavailable: "..tostring(why); self.prefs.video_backend="software" end
  end
  return self
