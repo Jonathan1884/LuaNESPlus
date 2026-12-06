@@ -20,6 +20,7 @@ local function make_cartridge(prg_banks, chr_banks, trainer, patch_prg, nes2)
         trainer and 0x04 or 0x00,
         nes2 and 0x08 or 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
     }
+    assert(#header == 16, "cartridge fixture must contain a complete 16-byte header")
     for i = 1, 16 do bytes[i] = header[i] end
 
     local offset = 16
