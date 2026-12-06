@@ -11,7 +11,9 @@ function M.new(sdl,window)
   local ok,mod=pcall(require,path)
   if ok then
    local made,adapter=pcall(mod.new,sdl,window)
-   if made and adapter then self.adapters[name]=adapter
+   if made and adapter then
+    self.adapters[name]=adapter
+    if adapter.error then self.errors[name]=adapter.error end
    else self.errors[name]=tostring(adapter) end
   else self.errors[name]=tostring(mod) end
  end
@@ -38,5 +40,8 @@ function M:shutdown()
  for _,a in pairs(self.adapters) do if a.shutdown then pcall(a.shutdown,a) end end
  self.adapters={}
 end
-function M:error(backend) return self.errors[backend] end
+function M:error(backend)
+ local adapter=self.adapters[backend]
+ return self.errors[backend] or (adapter and adapter.error) or nil
+end
 return M
