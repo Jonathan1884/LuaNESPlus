@@ -1,14 +1,10 @@
 -- Standalone frontend adapter for the existing NES core.
 -- One call to step() advances one emulated frame and presents the PPU output.
 local ffi=require("ffi")
-local NES=require("nes")
 local M={}
+local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
-local BUTTONS={
- a=Pad.A,b=Pad.B,select=Pad.SELECT,start=Pad.START,
- up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
-}
 local GAMEPAD_DEFAULT={
  a="south",b="east",select="back",start="start",
  up="dpad-up",down="dpad-down",left="dpad-left",right="dpad-right"
@@ -43,6 +39,14 @@ function M.frame_to_indexed(ppu)
 end
 function M.new(path,platform,prefs)
  if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
+ -- Load the heavy emulator core only when the user actually launches a ROM.
+ -- Legacy core modules expect LuaJIT's bit library in the global namespace.
+ bit=bit or require("bit")
+ local NES=require("nes")
+ BUTTONS=BUTTONS or {
+  a=Pad.A,b=Pad.B,select=Pad.SELECT,start=Pad.START,
+  up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
+ }
  local nes=NES:new({file=path,loglevel=0})
  nes:reset()
  return setmetatable({
