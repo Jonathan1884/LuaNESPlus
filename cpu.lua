@@ -36,8 +36,9 @@ CPU.ClockRates = {
     Pal = 1662607,
     Dendy = 1773448
 }
-local RAM_SIZE, UNDEFINED, NMI_VECTOR, IRQ_VECTOR, FOREVER_CLOCK =
+local RAM_SIZE, MAINMEM_SIZE, UNDEFINED, NMI_VECTOR, IRQ_VECTOR, FOREVER_CLOCK =
     CPU.RAM_SIZE,
+    CPU.MAINMEM_SIZE,
     CPU.UNDEFINED,
     CPU.NMI_VECTOR,
     CPU.IRQ_VECTOR,
@@ -71,15 +72,6 @@ function CPU:update()
     return self.clk
 end
 
-function CPU:dmc_dma(addr)
-    -- This is inaccurate; it must steal *up to* 4 clocks depending upon
-    -- whether CPU writes in this clock, but this always steals 4 clocks.
-    self.clk = self.clk + CLK[3]
-    local dma_buffer = self:fetch(addr)
-    self.clk = self.clk + CLK[1]
-    return dma_buffer
-end
-
 function CPU:next_frame_clock()
     return self.clk_frame
 end
@@ -108,21 +100,30 @@ function CPU:peek_jam_2(_addr)
 end
 
 function CPU:peek_ram(addr)
-    return self.ram[addr % CPRAM_SIZE]
+    return self.ram[band(addr, RAM_SIZE - 1)]
 end
 
 function CPU:poke_ram(addr, data)
-    self.ram[addr % RAM_SIZE] = data
+    self.ram[addr % RAM_SIZE] = band(data, 0xff)
 end
 
 -- read an addr (8 bit)
 function CPU:fetch(addr)
-    --UTILS.print(string.format("%04X", addr))
+    -- Keep the common in-range bus path free of bit operations; only wrap
+    -- boundary/invalid addresses that can arise from 16-bit arithmetic.
+    if addr < 0 or addr >= MAINMEM_SIZE then
+        addr = band(addr, 0xffff)
+    end
     return self._fetch[addr](addr)
 end
 
 function CPU:store(addr, value)
-    return self._store[addr](addr, value)
+    if addr < 0 or addr >= MAINMEM_SIZE then
+        addr = band(addr, 0xffff)
+    end
+    -- The 2A03 exposes an 8-bit data bus. Keep mapper/device callbacks
+    -- from receiving values wider than one byte, even for external callers.
+    return self._store[addr](addr, band(value, 0xff))
 end
 
 -- Read 16 bits (word) from addr
@@ -150,6 +151,21 @@ function CPU:add_mappings(addr, peek, poke)
 end
 
 function CPU:reset()
+    -- Reset all execution/timing state as well as the registers. NES:reset()
+    -- can be called after a game has already run, so stale interrupt/DMA
+    -- state must not survive a reset.
+    self.clk = 0
+    self.clk_total = 0
+    self.clk_frame = 0
+    self.clk_target = 0
+    self.clk_nmi = FOREVER_CLOCK
+    self.clk_irq = FOREVER_CLOCK
+    self.irq_flags = 0
+    self.jammed = false
+    self.data = 0
+    self.addr = 0
+    self.opcode = nil
+
     self._a = 0
     self._x = 0
     self._y = 0
@@ -161,8 +177,6 @@ function CPU:reset()
     self._p_i = 0x04
     self._p_d = 0
     fill(self.ram, 0xff)
-    self.clk = 0
-    self.clk_total = 0
     local ram = self.ram
     self:add_mappings(
         range(0x0000, 0x07ff),
@@ -186,7 +200,10 @@ end
 function CPU:new(conf)
     local cpu = {}
     setmetatable(cpu, CPU._mt)
-    cpu.conf = conf or { loglevel = 0, pc = nil }
+    cpu.conf = conf or {}
+    -- Callers commonly pass only a PC override; keep optional logging
+    -- configuration safe for CPU:run() in that case.
+    cpu.conf.loglevel = cpu.conf.loglevel or 0
     cpu.conf.debug = UTILS.print
     cpu.ram = fill({}, UNDEFINED, RAM_SIZE)
     cpu.ram[0] = UNDEFINED
@@ -203,6 +220,7 @@ function CPU:new(conf)
     cpu.clk_irq = FOREVER_CLOCK -- the next IRQ clock
     cpu.irq_flags = 0
     cpu.jammed = false
+    cpu._raw_run_once = true
     cpu:reset()
     cpu.data = 0
     cpu.addr = 0
@@ -243,7 +261,7 @@ end
 
 function CPU:boot()
     self.clk = CLK[7] -- clocks it takes to boot
-    self._pc = self.conf.pc or self:peek16(CPU.RESET_VECTOR)
+    self._pc = band(self.conf.pc or self:peek16(CPU.RESET_VECTOR), 0xffff)
 end
 
 function CPU:vsync()
@@ -364,7 +382,7 @@ function CPU:branch_true()
 end
 
 function CPU:branch_false()
-    self._pc = self._pc + 1
+    self._pc = band(self._pc + 1, 0xffff)
     self.clk = self.clk + CLK[2]
 end
 
@@ -403,11 +421,12 @@ end
 ------ stack management ------
 function CPU:push8(data)
     local sp = self._sp
-    self.ram[0x0100 + sp] = data
+    self.ram[0x0100 + sp] = band(data, 0xff)
     self._sp = band(sp - 1, 0xff)
 end
 
 function CPU:push16(data)
+    data = band(data, 0xffff)
     self:push8(rshift(data, 8))
     self:push8(band(data, 0xff))
 end
@@ -853,13 +872,10 @@ end
 
 function CPU:_sei()
     self.clk = self.clk + CLK[2]
-    if self._p_i == 0 then
-        self._p_i = 0x04
-        self.clk_irq = FOREVER_CLOCK
-        if self.irq_flags ~= 0 then
-            self:do_isr(IRQ_VECTOR)
-        end
-    end
+    self._p_i = 0x04
+    -- Setting I masks IRQs; it must never synchronously enter the IRQ
+    -- handler from inside SEI. Any previously scheduled IRQ edge is canceled.
+    self.clk_irq = FOREVER_CLOCK
 end
 
 function CPU:_cli()
@@ -906,8 +922,8 @@ function CPU:_plp()
                 self.clk_target = clk
             end
         elseif i < self._p_i then
+            -- PLP changed I from clear to set: mask and cancel a pending IRQ.
             self.clk_irq = FOREVER_CLOCK
-            self:do_isr(IRQ_VECTOR)
         end
     end
 end
@@ -1169,17 +1185,28 @@ end
 function CPU:_dbgPrintState() end
 
 function CPU:_run_once()
+    -- A 2A03 JAM/KIL opcode halts CPU instruction execution until reset.
+    -- Advance to the current scheduler boundary so APU/PPU time can continue.
+    if self.jammed then
+        self.clk = self.clk_target
+        return
+    end
     self.opcode = self:fetch(self._pc)
-    self._pc = self._pc + 1
+    self._pc = band(self._pc + 1, 0xffff)
 
     local operationData = DISPATCH[self.opcode]
     -- Avoid unpack() on every emulated instruction. Dispatch entries are
     -- fixed after CPU initialization, so pass their operands directly.
     local operation = self[operationData[1]]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+    self._pc = band(self._pc, 0xffff)
 end
 
 function CPU:_run_once_dbg()
+    if self.jammed then
+        self.clk = self.clk_target
+        return
+    end
     -- "we have breakpoints at home"
     -- "breakpoints at home:"
     local breakpoint = 0xE144
@@ -1189,41 +1216,41 @@ function CPU:_run_once_dbg()
 
     self.opcode = self:fetch(self._pc)
     self.dbgPrintState()
-    self._pc = self._pc + 1
+    self._pc = band(self._pc + 1, 0xffff)
 
     local operationData = DISPATCH[self.opcode]
     local operation = self[operationData[1]]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+    self._pc = band(self._pc, 0xffff)
     --self[operationData[1]](self, operationData[2], operationData[3], operationData[4])
 end
 
 function CPU:_run_once_ppu_sync()
-    self:_run_once()
+    -- Keep debug dispatch and PPU synchronization composable per instance.
+    local run_once = self._debug_enabled and self._run_once_dbg or self._run_once
+    run_once(self)
     self.ppu:sync(self.clk)
 end
 
 CPU.run_once = CPU._run_once
-CPU.raw_run_once = true
 
 function CPU:run()
-    if self.conf.loglevel >= 3 or self.dbgPrint
-        and self._run_once ~= self._run_once_dbg then
+    local debug_enabled = self.conf.loglevel >= 3 or not not self.dbgPrint
+    self._debug_enabled = debug_enabled
+    if debug_enabled then
         self.dbgPrintState = function()
             self:printState()
         end
-        self._run_once = self._run_once_dbg
-        if self._run_once == self.run_once then
-            self.run_once = self._run_once_dbg
-        end
-    elseif self.dbgPrintState ~= self._dbgPrintState then
+    else
         self.dbgPrintState = self._dbgPrintState
     end
-    if self.ppu_sync and CPU.raw_run_once then
+
+    -- Select the complete execution path for this CPU instance. Avoid the
+    -- previous shared class flag, which let one NES instance affect another.
+    if self.ppu_sync then
         self.run_once = self._run_once_ppu_sync
-        CPU.raw_run_once = false
-    elseif not self.ppu_sync and not CPU.raw_run_once then
-        self.run_once = self._run_once
-        CPU.raw_run_once = true
+    else
+        self.run_once = debug_enabled and self._run_once_dbg or self._run_once
     end
 
     self:do_clock()
