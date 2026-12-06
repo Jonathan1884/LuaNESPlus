@@ -624,10 +624,11 @@ function Gui:handle(e)
   self.input_editor_window=nil
   return true
  end
- if e.type=="input_editor_mouse_down" or e.type=="input_editor_key_down" or e.type=="input_editor_text_input" or e.type=="input_editor_wheel" then
+ if e.type=="input_editor_mouse_down" or e.type=="input_editor_key_down" or e.type=="input_editor_key_up" or e.type=="input_editor_text_input" or e.type=="input_editor_wheel" then
   if self.input_editor_window then
    local kind=e.type:gsub("^input_editor_","")
-   local mapped={mouse_down="mouse_down",key_down="key_down",text_input="text_input",wheel="mouse_wheel"}
+   local mapped={mouse_down="mouse_down",key_down="key_down",key_up="key_up",text_input="text_input",wheel="mouse_wheel"}
+   if kind=="key_down" or kind=="key_up" then self.keyboard_state[e.name]=kind=="key_down" end
    self.input_editor_window:handle({type=mapped[kind] or kind,x=e.x,y=e.y,name=e.name,text=e.text})
   end
   return true
