@@ -47,7 +47,11 @@ local function configure_execution_engine(prefs)
  if mode=="jit" then
   jit.on()
   local cache_kb=JIT_CACHE_KB[prefs.jit_cache_size or "4MB"] or 4096
-  local ok,err=pcall(jit.opt.start,"maxmcode="..cache_kb)
+  local loaded,opt=pcall(require,"jit.opt")
+  if not loaded or type(opt)~="table" or type(opt.start)~="function" then
+   error("LuaJIT optimization controls are unavailable")
+  end
+  local ok,err=pcall(opt.start,"maxmcode="..cache_kb)
   if not ok then error("Could not configure JIT machine-code cache: "..tostring(err)) end
  else
   jit.off()
