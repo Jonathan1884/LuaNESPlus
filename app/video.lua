@@ -131,7 +131,12 @@ local function init_gl(self)
  if self.glsl then
   local vs,fs=shader_source(self.backend)
   local function compile(kind,src)
-   local id=g.CreateShader(kind); local csrc=ffi.new("const char*[1]",src)
+   local id=g.CreateShader(kind)
+   -- Explicitly copy Lua source into a C string before building char**.
+   local csrc=ffi.new("const char*[1]")
+   local source=ffi.new("char[?]",#src+1)
+   ffi.copy(source,src,#src)
+   csrc[0]=source
    g.ShaderSource(id,1,csrc,nil); g.CompileShader(id)
    local ok=ffi.new("int[1]"); g.GetShaderiv(id,C.GL_COMPILE_STATUS,ok)
    if ok[0]==0 then
