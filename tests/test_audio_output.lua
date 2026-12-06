@@ -1,0 +1,17 @@
+-- SDL frontend audio conversion regression tests.
+-- Run with LuaJIT from the repository root: luajit tests/test_audio_output.lua
+local ffi=require("ffi")
+local Emulator=require("app.emulator")
+local state={}
+local bytes=Emulator.audio_to_f32({0.25,0.25,0.25},state,1)
+assert(#bytes==12,"three samples must produce three float32 values")
+local values=ffi.new("float[3]")
+ffi.copy(values,bytes,#bytes)
+assert(math.abs(tonumber(values[0])-2.0)<1e-6,"first sample is amplified to a useful range")
+assert(math.abs(tonumber(values[1])-1.99)<1e-5,"DC blocker removes steady-state offset")
+assert(math.abs(tonumber(values[2])-1.98005)<1e-4,"DC blocker state continues across samples")
+local silent=Emulator.audio_to_f32({0,0,0},state,1)
+local zero=ffi.new("float[3]")
+ffi.copy(zero,silent,#silent)
+for i=0,2 do assert(math.abs(tonumber(zero[i]))<1e-5,"silence remains silent after DC blocking") end
+print("SDL audio conversion tests passed")
