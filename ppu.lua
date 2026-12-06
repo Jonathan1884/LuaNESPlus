@@ -328,7 +328,8 @@ end
 function PPU:update_output_color()
     for i = 1, 0x20 do
         local idx = bor(band(self.palette_ram[i], self.coloring), self.emphasis)
-        self.output_color[i] = self.palette[idx]
+        -- Palette generators expose 512 entries using Lua's 1-based arrays.
+        self.output_color[i] = self.palette[idx + 1]
     end
 end
 
