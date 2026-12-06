@@ -22,7 +22,7 @@ function Gui.new(platform,settings_path)
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
   games={},status="",hits={},capture=nil,open_dropdown=nil,
-  slider=nil,slider_drag=false,scroll=0,selected=nil,input_editor=nil,window_title="LuaNESPlus",video_warning=false
+  slider=nil,slider_drag=false,scroll=0,selected=nil,input_editor=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
@@ -31,8 +31,29 @@ function Gui.new(platform,settings_path)
  end
  return self
 end
-function Gui:label(x,y,s,c,dir)
- self.p:text(tostring(s),x,y,(c or C.ink)[1],(c or C.ink)[2],(c or C.ink)[3],dir)
+function Gui:label(x,y,s,c,dir,maxw)
+ s=tostring(s)
+ local color=c or C.ink
+ maxw=maxw or (1120-x-18)
+ if not self.p.text_width or self.p:text_width(s)<=maxw then
+  self.p:text(s,x,y,color[1],color[2],color[3],dir)
+  return
+ end
+ local yy=y
+ for paragraph in (s.."\\n"):gmatch("(.-)\\n") do
+  local line=""
+  for word in paragraph:gmatch("%S+") do
+   local candidate=line=="" and word or (line.." "..word)
+   if line~="" and self.p:text_width(candidate)>maxw then
+    self.p:text(line,x,yy,color[1],color[2],color[3],dir)
+    yy=yy+22
+    line=word
+   else
+    line=candidate
+   end
+  end
+  if line~="" then self.p:text(line,x,yy,color[1],color[2],color[3],dir); yy=yy+22 end
+ end
 end
 function Gui:fit(s,maxw)
  s=tostring(s)
@@ -49,40 +70,52 @@ function Gui:hit(x,y,w,h,fn)
  self.hits[#self.hits+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
 function Gui:button(x,y,w,h,s,fn,active,quiet)
+ if self.p.text_width then w=math.max(w,math.min(self.p:text_width(tostring(s))+24,1120-x-12)) end
  local fill=active and C.blue or (quiet and C.toolbar or C.white)
  self.p:rounded_rect(x,y,w,h,4,fill,active and fill or C.line)
- self:label(x+10,y+math.floor((h-18)/2),self:fit(s,w-20),active and C.white or C.ink)
+ self:label(x+10,y+math.floor((h-18)/2),self:fit(s,w-20),active and C.white or C.ink,nil,w-20)
  self:hit(x,y,w,h,fn)
 end
 function Gui:dropdown(x,y,w,label,value,choices,apply)
- self:label(x,y,label,C.muted)
+ local needed=self.p.text_width and self.p:text_width(tostring(value))+52 or w
+ if self.p.text_width then
+  for _,choice in ipairs(choices) do
+   local display=type(choice)=="table" and choice.label or tostring(choice)
+   needed=math.max(needed,self.p:text_width(display)+24)
+  end
+ end
+ w=math.max(w,math.min(needed,1120-x-12))
+ self:label(x,y,label,C.muted,nil,w)
  local top=y+23
  self.p:rounded_rect(x,top,w,36,4,C.white,C.line)
- self:label(x+10,top+9,self:fit(value,w-42),C.ink)
+ self:label(x+10,top+9,self:fit(value,w-42),C.ink,nil,w-42)
  self:label(x+w-22,top+8,"▾",C.muted)
  self:hit(x,top,w,36,function()
   if self.open_dropdown and self.open_dropdown.label==label then
    self.open_dropdown=nil
   else
-   self.open_dropdown={label=label,x=x,y=top,w=w,choices=choices,apply=apply}
+   self.open_dropdown={label=label,x=x,y=top,w=w,choices=choices,apply=apply,offset=0}
   end
  end)
-
 end
 function Gui:draw_dropdown_overlay()
  local open=self.open_dropdown
  if not open then return end
  local count=#open.choices
+ local visible=math.min(count,6)
+ local maxh=math.max(32,visible*32)
  local top=open.y+36
- local maxh=math.max(32,math.min(count*32,500))
+ if top+maxh>748 then top=open.y-maxh end
+ open.top=top
  self.p:rounded_rect(open.x,top,open.w,maxh,3,C.white,C.line)
- for i,choice in ipairs(open.choices) do
-  local yy=top+(i-1)*32
-  if yy+32<=top+maxh then
-   local item=choice
+ for row=1,visible do
+  local i=(open.offset or 0)+row
+  local item=open.choices[i]
+  if item then
+   local yy=top+(row-1)*32
    local display=type(item)=="table" and item.label or tostring(item)
    self.p:rect(open.x+1,yy+1,open.w-2,31,255,255,255)
-   self:label(open.x+10,yy+7,display,C.ink)
+   self:label(open.x+10,yy+7,display,C.ink,nil,open.w-20)
    self:hit(open.x,yy,open.w,32,function()
     open.apply(item)
     self.open_dropdown=nil
