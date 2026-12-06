@@ -241,7 +241,7 @@ function M:poll()
  end
  if self.credits and e.type==0x300 and tonumber(e.key.windowID)==self.credits.id then
   if e.key.key==1073741899 or e.key.key==1073741906 then self.credits.scroll=math.max(0,self.credits.scroll-520)
-  elseif e.key.key==1073741902 or e.key.key==1073741905 then self.credits.scroll=math.min(math.max(0,self.credits.content_height-600),self.credits.scroll+520) end
+  elseif e.key.key==1073741902 or e.key.key==1073741905 then self.credits.scroll=math.min(math.max(0,self.credits.content_height-560),self.credits.scroll+520) end
   self:draw_credits(); return {type="other"}
  end
  if self.credits and (e.type==0x400 or e.type==0x401 or e.type==0x402 or e.type==0x300) then
@@ -376,7 +376,7 @@ function M:open_credits()
    local runs=inline_runs(line)
    for _,run in ipairs(runs) do
     local style=run.style
-    if heading_marks then style=style+base_style end
+    if heading_marks and style%2==0 then style=style+base_style end
     local token_buffer={}
     for token in run.text:gmatch("%S+%s*") do
      self.ttf.TTF_SetFontStyle(font,style)
@@ -436,7 +436,7 @@ function M:draw_credits()
  end
  for _,line in ipairs(c.textures) do
   local yy=line.y-c.scroll
-  if yy+line.h>=12 and yy<=574 then
+  if yy+line.h>=12 and yy+line.h<=570 then
    self.sdl.SDL_RenderTexture(c.renderer,line.texture,nil,ffi.new("SDL_FRect",{line.x,yy,line.w,line.h}))
   end
  end
