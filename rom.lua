@@ -143,7 +143,7 @@ function ROM:vsync()
 end
 
 function ROM:load_battery()
-    if not self.battery then
+    if not self.battery or not self.wrk then
         return
     end
     local sav = self.basename .. ".sav"
@@ -156,7 +156,7 @@ function ROM:load_battery()
 end
 
 function ROM:save_battery()
-    if not self.battery then
+    if not self.battery or not self.wrk then
         return
     end
     local sav = self.basename .. ".sav"
@@ -186,6 +186,11 @@ function ROM.load(conf, cpu, ppu)
     end
     local str = inp:read("*all")
     assert(inp:close())
+    -- The x86 target stores cartridge bytes in Lua tables, which use far more
+    -- memory than the source file. Bound input size before expanding it.
+    if #str > 0x1000000 then
+        error("ROM exceeds the current 16 MiB cartridge input limit", 2)
+    end
     if #str < 16 then
         error("ROM is shorter than the required 16-byte iNES header", 2)
     end
@@ -222,7 +227,7 @@ local function nes2_rom_size(lsb, msb, unit, label)
     else
         bytes = ((msb * 256) + lsb) * unit
     end
-    if bytes > 0x40000000 or bytes % unit ~= 0 then
+    if bytes > 0x1000000 or bytes % unit ~= 0 then
         error("Unsupported NES 2.0 " .. label .. " ROM size encoding")
     end
     return bytes / unit, bytes
