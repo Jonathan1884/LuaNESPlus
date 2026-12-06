@@ -205,7 +205,7 @@ function M:ensure_window()
   if self.backend=="opengl_46" then major,minor,profile=4,6,C.SDL_GL_CONTEXT_PROFILE_CORE end
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MAJOR_VERSION,major)
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MINOR_VERSION,minor)
-  if self.backend~="opengl_21" then s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_PROFILE_MASK,profile) end
+  s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_PROFILE_MASK,self.backend=="opengl_21" and 0 or profile)
   s.SDL_GL_SetAttribute(C.SDL_GL_DOUBLEBUFFER,1)
   local w=s.SDL_CreateWindow("LuaNESPlus — Game",768,720,C.SDL_WINDOW_OPENGL+C.SDL_WINDOW_RESIZABLE)
   if w==nil then return nil,"OpenGL game window: "..err(s) end
