@@ -80,6 +80,7 @@ files from the matching SDL3 and SDL_ttf release packages:
 
     vendor\win32\SDL3.dll
     vendor\win32\SDL3_ttf.dll
+    vendor\win32\SDL3_image.dll
 
 Also copy every non-Windows DLL required by the selected SDL_ttf and SDL_image
 builds into the same directory. The exact transitive set depends on how those
