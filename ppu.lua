@@ -974,7 +974,7 @@ function PPU:poke_4014(_addr, data) -- DMA
     then
         self.cpu:steal_clocks(CPU.CLK[1] * 512)
         self.cpu:sprite_dma(band(data, 0x7ff), self.sp_ram)
-        self.io_latch = self.sp_ram[0xff + 1]
+        self:drive_io_latch(self.sp_ram[0xff + 1])
     else
         repeat
             self:drive_io_latch(self.cpu:fetch(data))
