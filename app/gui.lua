@@ -255,29 +255,37 @@ function Gui:draw_settings()
  self:settings_sidebar()
  self:label(250,122,self.settings_page,C.ink)
  if self.settings_page=="Emulation" then
-  self:dropdown(250,170,300,"Execution mode",self.prefs.execution_mode,{"jit","interpreter"},function(v)
-   self.prefs.execution_mode=v
-   if jit then if v=="jit" then jit.on() else jit.off() end end
+  local engine_labels={jit="JIT Recompiler",interpreter="Interpreter"}
+  local engine_choices={{label="JIT Recompiler",value="jit"},{label="Interpreter",value="interpreter"}}
+  self:dropdown(250,170,300,"Execution Engine",engine_labels[self.prefs.execution_mode] or "JIT Recompiler",engine_choices,function(item)
+   self.prefs.execution_mode=item.value
+   self:save()
+   self.status="Execution engine set to "..engine_labels[item.value].."."
   end)
-  self:dropdown(580,170,300,"Region override",self.prefs.region_override or "Auto",{"Auto","NTSC","PAL","Dendy"},function(v) self.prefs.region_override=v end)
+  self:dropdown(580,170,300,"Region Override",self.prefs.region_override or "Auto",{"Auto","NTSC","PAL","Dendy"},function(v) self.prefs.region_override=v end)
  elseif self.settings_page=="CPU" then
-  self:dropdown(250,170,300,"Execution engine",self.prefs.execution_mode,{"jit","interpreter"},function(v)
-   self.prefs.execution_mode=v
-   if jit then if v=="jit" then jit.on() else jit.off() end end
+  local cache_choices={"512KB","1MB","2MB","3MB","4MB","8MB","16MB","24MB"}
+  self:dropdown(250,170,300,"JIT Recompiler Cache Size",self.prefs.jit_cache_size or "4MB",cache_choices,function(v)
+   if v=="512KB" or v=="1MB" then self.jit_cache_warning=v; return end
+   self.prefs.jit_cache_size=v
+   self:save()
+   self.status="JIT machine-code cache size set to "..v..". It is applied the next time a cartridge starts."
   end)
-  self:label(250,250,"Launched cartridges use the 2A03 CPU core and its 256-entry opcode dispatch, including unofficial opcodes. Cycle and interrupt accuracy still need ROM-suite validation.",C.muted)
+  self:label(250,250,"JIT mode uses LuaJIT's native trace compiler for the emulator's hot Lua execution paths. Interpreter mode disables trace compilation. Cache size limits the LuaJIT machine-code cache.",C.muted,nil,760)
+  self:label(250,340,"The 2A03 core has a 256-entry opcode dispatch, including unofficial opcodes. Cycle and interrupt accuracy still need ROM-suite validation.",C.muted,nil,760)
  elseif self.settings_page=="Audio" then
-  self:dropdown(250,170,300,"Audio backend",self.prefs.audio_backend,{"sdl","openal"},function(v) self.prefs.audio_backend=v end)
-  self:dropdown(580,170,300,"Sample rate",tostring(self.prefs.audio_rate).." Hz",{"44100","48000"},function(v) self.prefs.audio_rate=tonumber(v) end)
+  local audio_labels={sdl="SDL",openal="OpenAL"}
+  self:dropdown(250,170,300,"Audio Backend",audio_labels[self.prefs.audio_backend] or "SDL",{{label="SDL",value="sdl"},{label="OpenAL",value="openal"}},function(item) self.prefs.audio_backend=item.value end)
+  self:dropdown(580,170,300,"Sample Rate",tostring(self.prefs.audio_rate).." Hz",{"44100","48000"},function(v) self.prefs.audio_rate=tonumber(v) end)
   self:label(250,270,"Master volume: "..math.floor(self.prefs.volume*100).."%",C.ink)
   self.p:rounded_rect(250,306,620,12,5,C.row,nil)
   self.p:rounded_rect(250,306,620*self.prefs.volume,12,5,C.blue,nil)
   self:hit(240,292,640,42,function(e) self.prefs.volume=clamp((e.x-250)/620,0,1); self.slider_drag=true; self:save() end)
   self.slider={x=250,y=292,w=620}
  elseif self.settings_page=="Graphics" then
-  local names={software="Software",opengl_21="OpenGL 2.1 (GLSL 1.20)",opengl_33="OpenGL 3.3 (GLSL 3.30)",opengl_46="OpenGL 4.6 (GLSL 4.60)"}
+  local names={software="Software",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3",opengl_46="OpenGL 4.6"}
   local choices={"software","opengl_21","opengl_33","opengl_46"}
-  self:dropdown(250,170,360,"Video backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(v)
+  self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(v)
    if v=="opengl_21" then self.video_warning=true; return end
    self:apply_video_backend(v,names)
   end)
@@ -301,7 +309,7 @@ function Gui:draw_controllers()
  self:label(28,122,"Controller configuration",C.ink)
  self:button(950,110,150,34,"Back to library",function() self.page="Games" end,false,true)
  local backend_labels={sdl="SDL Gamepad",xinput="XInput",dinput="DirectInput",keyboard_mouse="Keyboard + Mouse"}
- self:dropdown(28,166,300,"Input backend",backend_labels[self.prefs.input_backend] or "SDL Gamepad",
+ self:dropdown(28,166,300,"Input Backend",backend_labels[self.prefs.input_backend] or "SDL Gamepad",
   {{label="SDL Gamepad",value="sdl"},{label="XInput",value="xinput"},{label="DirectInput",value="dinput"},{label="Keyboard + Mouse",value="keyboard_mouse"}},
   function(v) self.prefs.input_backend=v.value; self.capture=nil; self.status="Input source changed to "..backend_labels[v.value]..". Windows controller APIs are currently accessed through SDL's device layer." end)
  self:label(28,260,"Keyboard bindings",C.muted)
@@ -417,9 +425,26 @@ function Gui:draw_video_warning()
  self:label(x+20,y+68,"OpenGL 2.1 is severely outdated and uses GLSL 1.20.",C.ink)
  self:label(x+20,y+96,"Select it only if OpenGL 3.3 or 4.6 cannot run.",C.muted)
  self:button(x+250,y+156,116,36,"Cancel",function() self.video_warning=false end,false,true)
- self:button(x+378,y+156,122,36,"Use OpenGL 2.1",function()
+ self:button(x+378,y+156,122,36,"Use",function()
   self.video_warning=false
   self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1 (GLSL 1.20)"})
+ end,true)
+end
+function Gui:draw_jit_cache_warning()
+ local value=self.jit_cache_warning
+ if not value then return end
+ local x,y,w,h=300,245,520,220
+ self.p:rounded_rect(x,y,w,h,7,{255,255,255},{185,192,202})
+ self.p:rect(x+1,y+1,w-2,42,246,247,249)
+ self:label(x+18,y+14,"Small JIT Cache Warning",C.ink)
+ self:label(x+20,y+68,value.." is a very small cache and may cause frequent recompilation or reduced performance.",C.ink,nil,470)
+ self:label(x+20,y+120,"Use this only on older systems with very limited memory.",C.muted,nil,470)
+ self:button(x+250,y+156,116,36,"Cancel",function() self.jit_cache_warning=nil end,false,true)
+ self:button(x+378,y+156,122,36,"Use",function()
+  self.prefs.jit_cache_size=value
+  self.jit_cache_warning=nil
+  self:save()
+  self.status="JIT cache size set to "..value..". It is applied the next time a cartridge starts."
  end,true)
 end
 function Gui:draw()
@@ -431,6 +456,7 @@ function Gui:draw()
  else self:draw_games() end
  self:draw_dropdown_overlay()
  self:draw_video_warning()
+ self:draw_jit_cache_warning()
  self.p:present()
 end
 function Gui:handle(e)
@@ -441,6 +467,9 @@ function Gui:handle(e)
    local h=self.hits[i]
    if e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then h.fn(e); break end
   end
+ elseif e.type=="mouse_wheel" and self.open_dropdown then
+  local open=self.open_dropdown
+  open.offset=clamp((open.offset or 0)-math.floor(e.y or 0),0,math.max(0,#open.choices-6))
  elseif e.type=="key_down" or e.type=="key_up" then
   if self.core then self.core:set_key(e.name,e.type=="key_down") end
   if e.type=="key_down" and self.capture and self.prefs.input_backend=="keyboard_mouse" then
