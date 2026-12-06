@@ -110,6 +110,9 @@ function PPU.configure_timing(region)
     PPU.TIMING_REGION = region
     PPU.MASTER_CLOCK_HZ = CPU.MASTER_CLOCK_HZ
     PPU.PPU_CLOCK_HZ = CPU.PPU_CLOCK_HZ
+    -- Approximate RP2C02 I/O bus charge decay (600 ms), measured in the
+    -- region-specific master-clock timebase.
+    PPU.IO_LATCH_DECAY_CLOCKS = CPU.MASTER_CLOCK_HZ * 0.6
     PPU.DOTS_PER_CPU_CYCLE = CPU.PPU_DOTS_PER_CPU_CYCLE
     PPU.RP2C02_CC = profile.ppu_divider
     PPU.RP2C02_HACTIVE = PPU.RP2C02_CC * 256
@@ -302,6 +305,7 @@ function PPU:reset(mapping)
 
     -- CPU-PPU interface
     self.io_latch = 0
+    self.io_latch_clocks = {}
     self.io_buffer = 0xe8 -- garbage
 
     self.regs_oam = 0
@@ -658,6 +662,49 @@ function PPU:make_sure_invariants()
     self.bg_pattern_lut_fetched = TILE_LUT[idx]
 end
 
+function PPU:io_bus_time()
+    local cpu = self.cpu
+    if not cpu then return 0 end
+    return (cpu.clk_total or 0) + (cpu.clk or (cpu.current_clock and cpu:current_clock() or 0))
+end
+
+function PPU:update_io_latch()
+    local latch = self.io_latch or 0
+    local clocks = self.io_latch_clocks
+    if not clocks then
+        self.io_latch_clocks = {}
+        return latch
+    end
+    local now = self:io_bus_time()
+    local decay = PPU.IO_LATCH_DECAY_CLOCKS or 0
+    if decay > 0 then
+        for bit = 0, 7 do
+            local mask = lshift(1, bit)
+            local written_at = clocks[bit + 1]
+            if band(latch, mask) ~= 0 and written_at and now - written_at >= decay then
+                latch = band(latch, bnot(mask))
+            end
+        end
+    end
+    self.io_latch = latch
+    return latch
+end
+
+function PPU:drive_io_latch(data, mask)
+    self:update_io_latch()
+    mask = mask or 0xff
+    self.io_latch_clocks = self.io_latch_clocks or {}
+    self.io_latch = bor(band(self.io_latch, bnot(mask)), band(data, mask))
+    local now = self:io_bus_time()
+    for bit = 0, 7 do
+        local bit_mask = lshift(1, bit)
+        if band(mask, bit_mask) ~= 0 then
+            self.io_latch_clocks[bit + 1] = now
+        end
+    end
+    return self.io_latch
+end
+
 function PPU:io_latch_mask(data)
     if self:isactive() then
         return 0xff
@@ -683,7 +730,7 @@ function PPU:poke_2000(_addr, data)
     self.sp_height = nthBitIsSetInt(data, 5) == 1 and 16 or 8
     self.need_nmi = nthBitIsSetInt(data, 7) == 1
 
-    self.io_latch = data
+    self:drive_io_latch(data)
     self.pattern_end = (self.sp_base ~= 0 or self.sp_height == 16) and 0x1ff0 or 0x0ff0
     self.bg_pattern_base_15 = lshift(nthBitIsSetInt(self.bg_pattern_base, 12), 15)
 
@@ -711,7 +758,7 @@ function PPU:poke_2001(_addr, data)
     self.coloring = nthBitIsSetInt(data, 0) == 1 and 0x30 or 0x3f -- 0x30: monochrome
     self.emphasis = lshift(band(data, 0xe0), 1)
 
-    self.io_latch = data
+    self:drive_io_latch(data)
 
     if
         bg_show_old ~= self.bg_show or bg_show_edge_old ~= self.bg_show_edge or sp_show_old ~= self.sp_show or
@@ -735,6 +782,7 @@ end
 -- PPUSTATUS
 function PPU:peek_2002(_addr)
     self:update(RP2C02_CC)
+    self:update_io_latch()
     local v = band(self.io_latch, 0x1f)
     if self.vblank then
         v = bor(v, 0x80)
@@ -745,7 +793,7 @@ function PPU:peek_2002(_addr)
     if self.sp_overflow then
         v = bor(v, 0x20)
     end
-    self.io_latch = v
+    self:drive_io_latch(v, 0xe0)
     self.scroll_toggle = false
     self.vblanking = false
     self.vblank = false
@@ -756,28 +804,29 @@ end
 function PPU:poke_2003(_addr, data)
     self:update(RP2C02_CC)
     self.regs_oam = data
-    self.io_latch = data
+    self:drive_io_latch(data)
 end
 
 -- OAMDATA (write)
 function PPU:poke_2004(_addr, data)
     self:update(RP2C02_CC)
     self.sp_ram[self.regs_oam + 1] = self:io_latch_mask(data)
-    self.io_latch = self.sp_ram[self.regs_oam + 1]
+    self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
     self.regs_oam = band(self.regs_oam + 1, 0xff)
 end
 
 -- OAMDATA (read)
 function PPU:peek_2004(_addr)
+    self:update_io_latch()
     if
         not self.any_show or
         self.cpu:current_clock() - (self.cpu:next_frame_clock() - (341 * 241) * RP2C02_CC) >=
         (341 * 240) * RP2C02_CC
     then
-        self.io_latch = self.sp_ram[self.regs_oam + 1]
+        self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
     else
         self:update(RP2C02_CC)
-        self.io_latch = self.sp_latch
+        self:drive_io_latch(self.sp_latch)
     end
     return self.io_latch
 end
@@ -785,7 +834,7 @@ end
 -- PPUSCROLL
 function PPU:poke_2005(_addr, data)
     self:update(RP2C02_CC)
-    self.io_latch = data
+    self:drive_io_latch(data)
     self.scroll_toggle = not self.scroll_toggle
     if self.scroll_toggle then
         self.scroll_latch = bor(band(self.scroll_latch, 0x7fe0), rshift(data, 3))
@@ -800,7 +849,7 @@ end
 -- PPUADDR
 function PPU:poke_2006(_addr, data)
     self:update(RP2C02_CC)
-    self.io_latch = data
+    self:drive_io_latch(data)
     self.scroll_toggle = not self.scroll_toggle
     if self.scroll_toggle then
         self.scroll_latch = bor(band(self.scroll_latch, 0x00ff), lshift(band(data, 0x3f), 8))
@@ -817,7 +866,7 @@ function PPU:poke_2007(_addr, data)
     self:update(RP2C02_CC * 4)
     local addr = bor(self.scroll_addr_0_4, self.scroll_addr_5_14)
     self:update_vram_addr()
-    self.io_latch = data
+    self:drive_io_latch(data)
     if band(addr, 0x3f00) == 0x3f00 then
         addr = band(addr, 0x1f)
         local final = self.palette[1 + bor(band(data, self.coloring), self.emphasis)]
@@ -867,6 +916,7 @@ end
 -- PPUDATA (read)
 function PPU:peek_2007(_addr)
     self:update(RP2C02_CC)
+    self:update_io_latch()
     local addr = band(bor(self.scroll_addr_0_4, self.scroll_addr_5_14), 0x3fff)
     self:update_vram_addr()
 
@@ -881,12 +931,12 @@ function PPU:peek_2007(_addr)
         local palette_value = band(self.palette_ram[palette_index + 1], 0x3f)
         -- Palette reads bypass the delayed buffer for the low six bits, but
         -- retain the PPU I/O latch's upper two open-bus bits.
-        self.io_latch = bor(band(self.io_latch, 0xc0), band(palette_value, self.coloring))
+        self:drive_io_latch(palette_value, 0x3f)
         -- The read buffer is still refilled from the nametable address below
         -- the palette range, not from CHR address $3Fxx.
         buffer_addr = addr - 0x1000
     else
-        self.io_latch = self.io_buffer
+        self:drive_io_latch(self.io_buffer)
     end
 
     if buffer_addr >= 0x2000 then
@@ -898,16 +948,16 @@ function PPU:peek_2007(_addr)
 end
 
 function PPU:poke_2xxx(_addr, data)
-    self.io_latch = data
+    self:drive_io_latch(data)
 end
 
 function PPU:peek_2xxx(_addr)
-    return self.io_latch
+    return self:update_io_latch()
 end
 
 function PPU:peek_3000(_addr)
     self:update(RP2C02_CC)
-    return self.io_latch
+    return self:update_io_latch()
 end
 
 -- OAMDMA
@@ -927,12 +977,12 @@ function PPU:poke_4014(_addr, data) -- DMA
         self.io_latch = self.sp_ram[0xff + 1]
     else
         repeat
-            self.io_latch = self.cpu:fetch(data)
+            self:drive_io_latch(self.cpu:fetch(data))
             data = data + 1
             self.cpu:steal_clocks(CPU.CLK[1])
             self:update(RP2C02_CC)
             self.cpu:steal_clocks(CPU.CLK[1])
-            self.io_latch = self:io_latch_mask(self.io_latch)
+            self:drive_io_latch(self:io_latch_mask(self.io_latch))
             self.sp_ram[self.regs_oam + 1] = self.io_latch
             self.regs_oam = band(self.regs_oam + 1, 0xff)
         until not (band(data, 0xff) ~= 0)
