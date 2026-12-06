@@ -336,11 +336,11 @@ function APU:peek_4015(_addr)
   end
   return bor(
     self.cpu:clear_irq(CPU.IRQ_FRAME),
-    (self.pulse_0.status and 0x01 or 0),
-    (self.pulse_1.status and 0x02 or 0),
-    (self.triangle.status and 0x04 or 0),
-    (self.noise.status and 0x08 or 0),
-    (self.dmc.status and 0x10 or 0)
+    (self.pulse_0:status() and 0x01 or 0),
+    (self.pulse_1:status() and 0x02 or 0),
+    (self.triangle:status() and 0x04 or 0),
+    (self.noise:status() and 0x08 or 0),
+    (self.dmc:status() and 0x10 or 0)
   )
 end
 
