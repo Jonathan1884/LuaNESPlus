@@ -258,6 +258,7 @@ function CPU:reset()
     self.bus_rw = nil
     self.opcode = nil
     self._cycle_mode = false
+    self._bus_cycle_clock = nil
 
     self._a = 0
     self._x = 0
