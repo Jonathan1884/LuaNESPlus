@@ -34,6 +34,34 @@ assert(DMC.LUT[1] == 398 * 16 and DMC.LUT[16] == 50 * 16, "PAL DMC period table"
 local cpu = CPU:new({ loglevel = 0 })
 assert(cpu.clk_rate == CPU.ClockRates.Pal, "new PAL CPU uses PAL clock rate")
 
+-- Exercise both header formats: NES 2.0 byte 13 and legacy iNES byte 10.
+local function test_header_region(header, expected, label)
+    local bytes = {}
+    for i = 1, 16 do bytes[i] = header[i] end
+    for i = 1, 0x4000 do bytes[16 + i] = 0xea end
+    local raw_header = string.char(unpack(header))
+    local fake_cpu = { add_mappings = function() end }
+    local fake_ppu = {
+        nametables = function() end,
+        set_chr_mem = function() end
+    }
+    local cart = ROM:new({ romfile = "region-test.nes" }, fake_cpu, fake_ppu,
+        "region-test.nes", bytes, raw_header)
+    assert(cart.region == expected, label .. " header region")
+end
+
+local ines_header = {
+    0x4e, 0x45, 0x53, 0x1a, 1, 0, 0, 0,
+    0, 1, 0, 0, 0, 0, 0, 0
+}
+test_header_region(ines_header, "PAL", "iNES")
+
+local nes2_header = {
+    0x4e, 0x45, 0x53, 0x1a, 1, 0, 0, 0x08,
+    0, 0, 0x70, 0, 1, 0, 0, 0
+}
+test_header_region(nes2_header, "PAL", "NES 2.0")
+
 CPU.configure_timing("NTSC")
 PPU.configure_timing("NTSC")
 APU.configure_timing("NTSC")
