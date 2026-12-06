@@ -1023,9 +1023,9 @@ end
 function PPU:open_sprite(buffer_idx)
     local sp_buffer = self.sp_buffer
     local flip_v = nthBitIsSetInt(sp_buffer[buffer_idx + 3], 7) -- OAM byte2 bit7: "Flip vertically" flag
-    -- OAM Y stores the scanline immediately above the sprite. The first
-    -- visible row is therefore (scanline - OAM_Y - 1), wrapping at 8 bits.
-    local row = band(self.scanline - sp_buffer[buffer_idx + 1] - 1, 0xff)
+    -- Sprite fetches run during the preceding scanline, so the current
+    -- scanline is the row offset from OAM Y. Do not subtract one here.
+    local row = self.scanline - sp_buffer[buffer_idx + 1]
     local tmp = bxor(row, (flip_v * 0xf))
     local byte1 = sp_buffer[buffer_idx + 2]
     local addr =
@@ -1230,10 +1230,9 @@ end
 
 function PPU:evaluate_sprites_odd_phase_1()
     self.sp_index = self.sp_index + 1
-    -- OAM Y is one scanline above the sprite's first visible row. The
-    -- subtraction is 8-bit so Y=$FF correctly wraps onto scanline 0.
-    local sprite_row = band(self.scanline - self.sp_latch - 1, 0xff)
-    if sprite_row < self.sp_height then
+    -- This evaluation runs on the scanline immediately before the
+    -- selected sprites are rendered. OAM Y is compared with this line.
+    if self.sp_latch <= self.scanline and self.scanline < self.sp_latch + self.sp_height then
         --print "phase 2"
         self.sp_addr = self.sp_addr + 1
         self.evaluate_sprites_odd_phase = self.evaluate_sprites_odd_phase_2
@@ -1286,8 +1285,7 @@ function PPU:evaluate_sprites_odd_phase_4()
 end
 
 function PPU:evaluate_sprites_odd_phase_5()
-    local sprite_row = band(self.scanline - self.sp_latch - 1, 0xff)
-    if sprite_row < self.sp_height then
+    if self.sp_latch <= self.scanline and self.scanline < self.sp_latch + self.sp_height then
         self.evaluate_sprites_odd_phase = self.evaluate_sprites_odd_phase_6
         self.sp_addr = band(self.sp_addr + 1, 0xff)
         self.sp_overflow = true
@@ -1360,16 +1358,16 @@ function PPU:batch_render_eight_pixels_sp()
     local size = self.output_pixels_size
     if self.bg_enabled then
         local hclk = self.hclk
-        local hclk255 = hclk ~= 255
         local sp_map = self.sp_map
         for i = 1, 8 do
+            local x = hclk + i - 1
             local px = self:index_bg_pxs(i)
-            local sprite = sp_map[hclk + i - 1]
+            local sprite = sp_map[x]
             if sprite then
                 if px % 4 == 0 then
                     px = sprite[2]
                 else
-                    if sprite[1] and hclk255 then
+                    if sprite[1] and x ~= 255 then
                         self.sp_zero_hit = true
                     end
                     if not sprite[0] then

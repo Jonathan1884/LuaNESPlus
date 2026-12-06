@@ -106,20 +106,9 @@ local buffered_ppu = make_ppu({
 eq(buffered_ppu:peek_2007(), 0x34, "PPUDATA returns previous buffer")
 eq(buffered_ppu.io_buffer, 0x56, "PPUDATA fetches next nametable byte")
 
--- OAM Y is the scanline immediately above a sprite's first visible row.
--- Y=$00 therefore starts on scanline 1, while Y=$FF wraps to scanline 0.
-local y_wrap_sprite = make_ppu({
-    scanline = 0,
-    sp_latch = 0xff,
-    sp_index = 0,
-    sp_height = 8,
-    sp_addr = 0,
-    sp_buffered = 0,
-    sp_buffer = {}
-})
-y_wrap_sprite:evaluate_sprites_odd_phase_1()
-eq(y_wrap_sprite.sp_buffer[1], 0xff, "OAM Y=$FF sprite is evaluated on scanline 0")
-
+-- Sprite evaluation occurs on the scanline before the selected sprites
+-- are rendered. OAM Y=$00 is selected while scanline 0 is being evaluated;
+-- OAM Y=$FF is outside the visible range and must not wrap to scanline 0.
 local y_zero_sprite = make_ppu({
     scanline = 0,
     sp_latch = 0x00,
@@ -130,21 +119,47 @@ local y_zero_sprite = make_ppu({
     sp_buffer = {}
 })
 y_zero_sprite:evaluate_sprites_odd_phase_1()
-eq(y_zero_sprite.sp_buffer[1], nil, "OAM Y=$00 sprite does not start until scanline 1")
+eq(y_zero_sprite.sp_buffer[1], 0x00, "OAM Y=$00 is selected for visible scanline 1")
+
+local y_hidden_sprite = make_ppu({
+    scanline = 0,
+    sp_latch = 0xff,
+    sp_index = 0,
+    sp_height = 8,
+    sp_addr = 0,
+    sp_buffered = 0,
+    sp_buffer = {}
+})
+y_hidden_sprite:evaluate_sprites_odd_phase_1()
+eq(y_hidden_sprite.sp_buffer[1], nil, "OAM Y=$FF remains hidden above visible frame")
 
 local sprite_row_ppu = make_ppu({
-    scanline = 21,
+    scanline = 20,
     sp_height = 8,
     sp_base = 0x1000,
     sp_buffer = { [1] = 20, [2] = 3, [3] = 0, [4] = 40 }
 })
-eq(sprite_row_ppu:open_sprite(0), 0x1030, "sprite row zero starts at OAM Y plus one")
+eq(sprite_row_ppu:open_sprite(0), 0x1030, "sprite row zero fetched on preceding scanline")
 
-sprite_row_ppu.scanline = 28
-eq(sprite_row_ppu:open_sprite(0), 0x1037, "sprite row advances once per scanline")
+sprite_row_ppu.scanline = 27
+eq(sprite_row_ppu:open_sprite(0), 0x1037, "sprite row seven fetched on preceding scanline")
 
+sprite_row_ppu.scanline = 20
 sprite_row_ppu.sp_buffer[3] = 0x80
-eq(sprite_row_ppu:open_sprite(0), 0x1030, "vertical flip reverses the eight sprite rows")
+eq(sprite_row_ppu:open_sprite(0), 0x1037, "8x8 vertical flip reverses the eight rows")
+
+local tall_sprite_ppu = make_ppu({
+    scanline = 20,
+    sp_height = 16,
+    sp_base = 0,
+    sp_buffer = { [1] = 20, [2] = 3, [3] = 0, [4] = 40 }
+})
+eq(tall_sprite_ppu:open_sprite(0), 0x1020, "8x16 sprite selects even tile pair and top half")
+tall_sprite_ppu.scanline = 28
+eq(tall_sprite_ppu:open_sprite(0), 0x1030, "8x16 sprite selects bottom tile half")
+tall_sprite_ppu.scanline = 20
+tall_sprite_ppu.sp_buffer[3] = 0x80
+eq(tall_sprite_ppu:open_sprite(0), 0x1037, "8x16 vertical flip selects reversed bottom row")
 
 -- Sprite X coordinates are zero-based: an OAM X value of zero must populate
 -- screen pixel zero, not shift the sprite one pixel to the right.
@@ -161,6 +176,33 @@ local sprite_ppu = make_ppu({
 sprite_ppu:load_sprite(0x80, 0x00, 0)
 assert(sprite_ppu.sp_map[0] ~= nil, "sprite with OAM X=0 must cover pixel 0")
 eq(sprite_ppu.sp_map[0][2], 0x11, "sprite first pixel palette index")
+
+-- Sprite 0 cannot hit at the final visible pixel (x=255). The previous
+-- check compared the eight-pixel batch start with 255, which can never
+-- happen, instead of checking the actual pixel coordinate.
+local sprite_zero_edge = make_ppu({
+    output_color = {},
+    output_pixels = {},
+    output_pixels_size = 0,
+    bg_enabled = true,
+    hclk = 248,
+    sp_map = { [255] = { false, true, 0x11 } },
+    index_bg_pxs = function() return 1 end
+})
+sprite_zero_edge:batch_render_eight_pixels_sp()
+eq(sprite_zero_edge.sp_zero_hit, nil, "sprite 0 does not hit at x=255")
+
+local sprite_zero_inside = make_ppu({
+    output_color = {},
+    output_pixels = {},
+    output_pixels_size = 0,
+    bg_enabled = true,
+    hclk = 248,
+    sp_map = { [254] = { false, true, 0x11 } },
+    index_bg_pxs = function() return 1 end
+})
+sprite_zero_inside:batch_render_eight_pixels_sp()
+eq(sprite_zero_inside.sp_zero_hit, true, "sprite 0 can hit at x=254")
 
 -- Nametable writes must still work when the mapper has disabled LUT tracking.
 local nametable_ppu = make_ppu({
