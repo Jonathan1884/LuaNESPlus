@@ -20,10 +20,21 @@ renderer. The current launch path supports raw iNES cartridges and NES 2.0 cartr
 using implemented mappers. NTSC and PAL timing profiles are selected from the
 cartridge header before CPU/APU/PPU construction; NES 2.0 multi-region images
 default to NTSC unless the caller supplies `opts.region = "PAL"` or
-`opts.region = "NTSC"`. PAL uses the 2A07 CPU divider, 2C07 PPU divider and
-312-scanline frame timing, plus PAL APU frame-counter, noise and DMC tables.
-Dendy timing, unsupported mapper/submapper variants, archive members, audio
-output and full compatibility validation remain future work. Canonical game
+`opts.region = "NTSC"`. Timing is represented with rational master-clock
+profiles rather than rounded nominal CPU frequencies:
+
+| Timing | Master clock | CPU clock | PPU dot clock | Frame rate |
+| --- | ---: | ---: | ---: | ---: |
+| NTSC | 21,477,272.7272727 Hz | 1,789,772.7272727 Hz | 5,369,318.1818182 Hz | 60.0988139 Hz |
+| PAL | 26,601,712.5 Hz | 1,662,607.03125 Hz | 5,320,342.5 Hz | 50.0069789 Hz |
+
+The discrete CPU/PPU divider ratios remain integer hardware clock counts.
+The APU sample scheduler retains the master-clock fractions (NTSC /11, PAL
+/16) instead of confusing the NTSC master-clock denominator with the CPU's
+/12 divider. PAL also uses its 312-scanline frame timing and PAL APU
+frame-counter, noise and DMC tables. Dendy timing, unsupported mapper/submapper
+variants, archive members, audio output and full compatibility validation
+remain future work. Canonical game
 titles require a user-supplied CRC32 DAT in assets/dat/nes-roms.dat; a filename
 alone is never treated as the game's identity. SDL's normalized Gamepad
 mapping supports compatible USB/Bluetooth controllers; XInput/DirectInput are
