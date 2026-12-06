@@ -177,7 +177,7 @@ wired to a decompressor.
 
 The SDL3 Gamepad API enumerates connected gamepads and exposes standardized
 buttons and axes. Right-click a controller binding to open the separate manual
-mapping editor. It shows live normalized 0–1 values for keyboard/gamepad buttons
+mapping editor. It shows live normalized 0–1 values for keyboard/mouse/gamepad inputs
 and analog axes, and supports NOT, AND, XOR and OR expressions. The expressions
 are evaluated by the emulator on each input update. SDL's platform drivers provide broad compatibility with
 supported Xbox, Switch Pro, USB and Bluetooth controllers. This is the active
