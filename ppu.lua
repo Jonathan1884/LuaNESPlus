@@ -607,24 +607,14 @@ end
 -- helpers
 
 function PPU:update_vram_addr()
-    if self.vram_addr_inc == 32 then
-        if self:isactive() then
-            if band(self.scroll_addr_5_14, 0x7000) == 0x7000 then
-                self.scroll_addr_5_14 = band(self.scroll_addr_5_14, 0x0fff)
-                local x = band(self.scroll_addr_5_14, 0x03e0)
-                if x == 0x03a0 then
-                    self.scroll_addr_5_14 = bxor(self.scroll_addr_5_14, 0x0800)
-                elseif x == 0x03e0 then
-                    self.scroll_addr_5_14 = band(self.scroll_addr_5_14, 0x7c00)
-                else
-                    self.scroll_addr_5_14 = self.scroll_addr_5_14 + 0x20
-                end
-            else
-                self.scroll_addr_5_14 = self.scroll_addr_5_14 + 0x1000
-            end
-        else
-            self.scroll_addr_5_14 = self.scroll_addr_5_14 + 0x20
-        end
+    if self:isactive() then
+        -- During rendering, a $2007 access clocks both the horizontal and
+        -- vertical portions of v. This is independent of PPUCTRL bit 2;
+        -- the +1/+32 increment mode applies only outside rendering.
+        self:scroll_clock_x()
+        self:scroll_clock_y()
+    elseif self.vram_addr_inc == 32 then
+        self.scroll_addr_5_14 = self.scroll_addr_5_14 + 0x20
     elseif self.scroll_addr_0_4 < 0x1f then
         self.scroll_addr_0_4 = self.scroll_addr_0_4 + 1
     else

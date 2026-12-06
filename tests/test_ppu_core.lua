@@ -46,6 +46,56 @@ PPU.configure_timing("PAL")
 eq(PPU.POWERUP_IGNORE_CPU_CYCLES, 33132, "PAL PPU power-up write interval")
 PPU.configure_timing("NTSC")
 
+-- During rendering, PPUDATA increments both coarse X and Y, regardless
+-- of PPUCTRL's normal +1/+32 increment setting.
+local function make_rendering_increment_ppu(increment, coarse_x, scroll_high)
+    return make_ppu({
+        scanline = 12,
+        any_show = true,
+        vram_addr_inc = increment,
+        scroll_addr_0_4 = coarse_x,
+        scroll_addr_5_14 = scroll_high,
+        name_io_addr = 0x2000 + coarse_x + scroll_high,
+    })
+end
+
+local render_inc_one = make_rendering_increment_ppu(1, 5, 0x2000)
+render_inc_one:update_vram_addr()
+eq(render_inc_one.scroll_addr_0_4, 6, "$2007 rendering access increments coarse X in +1 mode")
+eq(render_inc_one.scroll_addr_5_14, 0x3000, "$2007 rendering access increments fine Y in +1 mode")
+
+local render_inc_32 = make_rendering_increment_ppu(32, 5, 0x2000)
+render_inc_32:update_vram_addr()
+eq(render_inc_32.scroll_addr_0_4, 6, "$2007 rendering access increments coarse X in +32 mode")
+eq(render_inc_32.scroll_addr_5_14, 0x3000, "$2007 rendering access increments fine Y in +32 mode")
+
+local render_inc_wrap = make_rendering_increment_ppu(1, 31, 0x7000)
+render_inc_wrap:update_vram_addr()
+eq(render_inc_wrap.scroll_addr_0_4, 0, "$2007 rendering access wraps coarse X")
+eq(render_inc_wrap.scroll_addr_5_14, 0x0420, "$2007 rendering access wraps fine Y and increments coarse Y correctly")
+
+-- Outside rendering, the PPUCTRL increment mode remains a linear +1/+32.
+local blank_inc_one = make_ppu({
+    scanline = PPU.SCANLINE_VBLANK,
+    any_show = false,
+    vram_addr_inc = 1,
+    scroll_addr_0_4 = 5,
+    scroll_addr_5_14 = 0x2000
+})
+blank_inc_one:update_vram_addr()
+eq(blank_inc_one.scroll_addr_0_4, 6, "$2007 blanking access increments by one")
+
+local blank_inc_32 = make_ppu({
+    scanline = PPU.SCANLINE_VBLANK,
+    any_show = false,
+    vram_addr_inc = 32,
+    scroll_addr_0_4 = 5,
+    scroll_addr_5_14 = 0x2000
+})
+blank_inc_32:update_vram_addr()
+eq(blank_inc_32.scroll_addr_0_4, 5, "$2007 blanking +32 preserves coarse X")
+eq(blank_inc_32.scroll_addr_5_14, 0x2020, "$2007 blanking access increments by 32")
+
 -- OAMDATA reads must return the value placed on the PPU I/O latch.
 local oam = make_ppu({
     any_show = false,
