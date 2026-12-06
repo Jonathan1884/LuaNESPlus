@@ -50,4 +50,36 @@ assert(mapper.prg_ref[0xe000] == 0x11, "swapped $8000 bank fills the full 8 KiB 
 mapper:update_prg(0xa000, 1)
 assert(mapper.prg_ref[0xa001] == 0x22, "$A000 bank remains in the lower window")
 
+
+-- MMC3 A12 filtering is three M2 falling edges, not a fixed sixteen PPU dots.
+do
+    local irq_count = 0
+    local irq_cpu = {
+        do_irq = function(_, line, clock)
+            eq(line, CPU.IRQ_EXT, "MMC3 IRQ line")
+            eq(clock, 172, "MMC3 IRQ timestamp")
+            irq_count = irq_count + 1
+        end
+    }
+    local mapper_irq = setmetatable({
+        clock = 0,
+        hold = CPU.RP2A03_CC * 3,
+        persistant = true,
+        count = 2,
+        latch = 0,
+        reload = false,
+        enabled = true,
+        cpu = irq_cpu
+    }, mapper_class._mt)
+
+    eq(mapper_irq.hold, 36, "NTSC MMC3 low-time filter in master clocks")
+    mapper_irq:a12_signaled(100)
+    eq(mapper_irq.count, 1, "first accepted A12 edge decrements counter")
+    mapper_irq:a12_signaled(135)
+    eq(mapper_irq.count, 1, "edge before three M2 cycles is filtered")
+    mapper_irq:a12_signaled(172)
+    eq(mapper_irq.count, 0, "edge after required low interval decrements counter")
+    eq(irq_count, 1, "MMC3 IRQ fires when counter reaches zero")
+end
+
 print("MMC3 PRG bank swap tests passed")
