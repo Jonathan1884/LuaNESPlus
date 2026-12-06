@@ -74,7 +74,6 @@ function NES:run_once()
     self.frame = self.frame + 1
 end
 
-jit.off(NES.run_once)
 
 function NES:run(counter)
     if counter ~= nil and
