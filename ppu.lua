@@ -1833,7 +1833,7 @@ function PPU:main_loop()
         if self.scanline ~= SCANLINE_VBLANK then
             local line
             if self.any_show then
-                line = (self.scanline ~= 0 or not self.odd_frame) and 341 or 340
+                line = (not SHORT_FRAME or self.scanline ~= 0 or not self.odd_frame) and 341 or 340
             else
                 self:update_enabled_flags_edge()
                 line = 341
