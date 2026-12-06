@@ -156,9 +156,6 @@ reset_ppu:reset(false)
 eq(reset_ppu.fiber, nil, "reset clears PPU coroutine")
 eq(reset_ppu.bound_main_loop, nil, "reset clears bound PPU coroutine")
 
-print("PPU core regression tests passed")
-
-
 -- Palette indices are consistently 1-based across both palette generators
 -- and the PPU. Index zero previously selected nil for universal background.
 local generated_palette = {}
@@ -183,3 +180,5 @@ color_ppu:update_output_color()
 eq(color_ppu.output_color[1], generated_palette[512],
     "PPU color lookup reaches final emphasis palette entry")
 
+
+print("PPU core regression tests passed")
