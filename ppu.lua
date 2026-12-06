@@ -136,6 +136,8 @@ function PPU:scanline_counter_listener(scanline_counter_target, callback)
 end
 
 function PPU:reset(mapping)
+    self.fiber = nil
+    self.bound_main_loop = nil
     self.nt_cache        = { nmt_ref = {} }
 
     self.chr_poke        = function(i, v)
@@ -147,7 +149,7 @@ function PPU:reset(mapping)
     self.chr_bg_read     = self.chr_peek
     self.chr_sprite_read = self.chr_peek
 
-    if mapping or true then
+    if mapping ~= false then
         -- setup mapped memory
         self.cpu:add_mappings(
             range(0x2000, 0x3fff, 8),
@@ -522,7 +524,8 @@ end
 function PPU:monitor_a12_rising_edge(monitor)
     self.a12_monitor = monitor
     self.update_address_line = self.do_update_address_line
-    self.update_scroll_address_line = update_scroll_address_line_monitor_a12
+    self.update_scroll_address_line = self.update_scroll_address_line_monitor_a12
+    self.a12_state = false
 end
 
 --------------------------------------------------------------------------------------------------------------------
@@ -713,6 +716,7 @@ function PPU:peek_2004(_addr)
         self:update(RP2C02_CC)
         self.io_latch = self.sp_latch
     end
+    return self.io_latch
 end
 
 -- PPUSCROLL
@@ -770,8 +774,12 @@ function PPU:poke_2007(_addr, data)
             local nmt_idx = band(addr, 0x03ff)
             if nmt_bank[nmt_idx] ~= data then
                 nmt_bank[nmt_idx] = data
-                local t = self.lut_update[nmt_bank][nmt_idx]
-                local name_lut_update, attr_lut_update = t[1], t[2]
+                -- LUT write tracking is intentionally disabled while rebuilding
+                -- certain mirroring configurations. Nametable RAM must remain
+                -- writable in that mode as well.
+                local bank_updates = self.lut_update and self.lut_update[nmt_bank]
+                local t = bank_updates and bank_updates[nmt_idx]
+                local name_lut_update, attr_lut_update = t and t[1], t and t[2]
                 if name_lut_update then
                     for i = 1, #name_lut_update do
                         local t = name_lut_update[i]
@@ -798,11 +806,31 @@ function PPU:peek_2007(_addr)
     self:update(RP2C02_CC)
     local addr = band(bor(self.scroll_addr_0_4, self.scroll_addr_5_14), 0x3fff)
     self:update_vram_addr()
-    self.io_latch =
-        band(addr, 0x3f00) ~= 0x3f00 and self.io_buffer or band(self.palette_ram[band(addr, 0x1f) + 1], self.coloring)
-    self.io_buffer =
-        addr >= 0x2000 and self.nmt_ref[band(rshift(addr, 10), 0x3)][band(addr, 0x3ff)] or
-        self.chr_peek(addr) --self.chr_mem[addr + 1]
+
+    local palette_read = band(addr, 0x3f00) == 0x3f00
+    local buffer_addr = addr
+    if palette_read then
+        local palette_index = band(addr, 0x1f)
+        -- $3F10/$14/$18/$1C mirror the universal background entries.
+        if palette_index >= 0x10 and band(palette_index, 0x03) == 0 then
+            palette_index = palette_index - 0x10
+        end
+        local palette_value = band(self.palette_ram[palette_index + 1], 0x3f)
+        -- Palette reads bypass the delayed buffer for the low six bits, but
+        -- retain the PPU I/O latch's upper two open-bus bits.
+        self.io_latch = bor(band(self.io_latch, 0xc0), band(palette_value, self.coloring))
+        -- The read buffer is still refilled from the nametable address below
+        -- the palette range, not from CHR address $3Fxx.
+        buffer_addr = addr - 0x1000
+    else
+        self.io_latch = self.io_buffer
+    end
+
+    if buffer_addr >= 0x2000 then
+        self.io_buffer = self.nmt_ref[band(rshift(buffer_addr, 10), 0x03)][band(buffer_addr, 0x03ff)]
+    else
+        self.io_buffer = self.chr_peek(buffer_addr)
+    end
     return self.io_latch
 end
 
