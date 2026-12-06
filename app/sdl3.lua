@@ -243,7 +243,7 @@ function M:poll()
    if e.type==0x210 then return {type="input_editor_closed"} end
    if e.type==0x401 and e.button.down then return {type="input_editor_mouse_down",x=e.button.x,y=e.button.y} end
    if e.type==0x403 then return {type="input_editor_wheel",y=e.wheel.y} end
-   if e.type==0x300 and e.key.down then return {type="input_editor_key_down",name=key_name(e.key.key)} end
+   if e.type==0x300 or e.type==0x301 then return {type=e.key.down and "input_editor_key_down" or "input_editor_key_up",name=key_name(e.key.key)} end
    if e.type==0x303 and e.text.text~=nil then return {type="input_editor_text_input",text=ffi.string(e.text.text)} end
    return {type="other"}
   end
