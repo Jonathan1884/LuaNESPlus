@@ -159,4 +159,25 @@ near(frame_samples[1], 0.125, 1e-12, "APU first output sample")
 eq(#apu.output, 0, "APU output queue is detached after consumption")
 eq(#apu:take_output(), 0, "APU does not replay consumed samples")
 
+
+-- Audio output must contain only samples whose rational sample-clock edges
+-- have elapsed. Do not pad every frame to settings_rate / 60.
+do
+    local exact_apu = {
+        settings_rate = 44100,
+        cpu = { current_clock = function() return 100 end },
+        fixed_clock = 1,
+        rate_counter = 0,
+        rate_clock = 10,
+        frame_counter = 1000,
+        buffer = {},
+        output = {},
+        mixer = { sample = function() return 0.25 end }
+    }
+    APU.flush_sound(exact_apu)
+    eq(#exact_apu.output, 10, "audio flush emits only elapsed sample-clock edges")
+    eq(exact_apu.rate_counter, 100, "audio sample phase advances exactly to frame timestamp")
+    eq(#exact_apu.buffer, 0, "audio flush transfers and clears the pending buffer")
+end
+
 print("APU core regression tests passed")
