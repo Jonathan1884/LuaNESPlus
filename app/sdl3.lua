@@ -275,6 +275,10 @@ function M:poll()
    if (e.type==0x300 or e.type==0x301) then
     local name=key_name(e.key.key)
     if name then return {type=e.key.down and "key_down" or "key_up",name=name} end
+   elseif e.type==0x401 or e.type==0x402 then
+    local names={[1]="Left",[2]="Middle",[3]="Right"}
+    local name=names[tonumber(e.button.button)]
+    if name then return {type=e.button.down and "game_mouse_down" or "game_mouse_up",name=name} end
    end
    return {type="other"}
   end
