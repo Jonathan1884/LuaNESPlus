@@ -93,7 +93,7 @@ function M.new(path,platform,prefs)
  if platform.open_audio_stream then audio_ok,audio_error=platform:open_audio_stream(audio_rate) end
  return setmetatable({
   nes=nes,platform=platform,prefs=prefs or {},keys={},closed=false,
-  frames=0,game_path=path,audio_state=audio_state,audio_enabled=audio_ok~=false,
+  frames=0,game_path=path,audio_state=audio_state,audio_enabled=audio_ok==true,
   audio_error=audio_error
  },{__index=M})
 end
@@ -121,7 +121,7 @@ function M:step()
  if self.audio_enabled and self.platform.queue_audio then
   local samples=self.nes.cpu.apu:take_output()
   if #samples>0 then
-   local bytes=M.audio_to_f32(samples,self.audio_state,self.prefs.volume)
+   local bytes=M.audio_to_f32(samples,self.audio_state,1)
    local queued,queue_error=self.platform:queue_audio(bytes,#samples)
    if not queued then self.audio_enabled=false; self.audio_error=queue_error end
   end
