@@ -27,4 +27,24 @@ assert(platform.presented==1,"one emulated frame must reach the renderer")
 assert(emulator.frames==1,"emulator frame counter")
 emulator:shutdown()
 os.remove(path)
-print("Frontend cartridge launch and PPU presentation test passed")
+
+-- Repeat the end-to-end launch using the NES 2.0 format marker. The same
+-- NROM program should reach the PPU presentation path.
+local nes2_path=os.tmpname()
+local nes2_file=assert(io.open(nes2_path,"wb"))
+local nes2_header="NES\\26"..string.char(1,0,0,8,0,0,0,0,0,0,0,0)
+assert(nes2_file:write(nes2_header,prg))
+assert(nes2_file:close())
+local nes2_platform={presented=0}
+function nes2_platform:present_indexed_frame(pixels,width,height,palette)
+ assert(type(pixels)=="string" and #pixels==256*240,"NES 2.0 renderer receives a 256x240 indexed frame")
+ self.presented=self.presented+1
+ return true
+end
+local nes2_emulator=Emulator.new(nes2_path,nes2_platform,{input_backend="keyboard_mouse",bindings={}})
+local nes2_stepped,nes2_error=nes2_emulator:step()
+assert(nes2_stepped,nes2_error or "NES 2.0 frame did not execute")
+assert(nes2_platform.presented==1,"NES 2.0 frame reaches renderer")
+nes2_emulator:shutdown()
+os.remove(nes2_path)
+print("Frontend iNES/NES 2.0 cartridge launch and PPU presentation tests passed")
