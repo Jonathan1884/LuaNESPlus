@@ -67,8 +67,9 @@ function M.audio_to_f32(samples,state,volume)
   local input=tonumber(samples[i]) or 0
   local filtered=input-previous_input+0.995*previous_output
   previous_input=input; previous_output=filtered
+  filtered=filtered*gain
   if filtered>1 then filtered=1 elseif filtered< -1 then filtered=-1 end
-  out[i-1]=filtered*gain
+  out[i-1]=filtered
  end
  if state then state.previous_input=previous_input; state.previous_output=previous_output end
  return ffi.string(out,#samples*ffi.sizeof("float"))
