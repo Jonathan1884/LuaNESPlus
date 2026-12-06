@@ -303,7 +303,9 @@ function M:poll()
   local event_window=e.type==0x400 and e.motion.windowID or (e.type==0x300 and e.key.windowID or e.button.windowID)
   if tonumber(event_window)~=self.window_id then return {type="other"} end
  end
- if (e.type==0x653 or e.type==0x654) and self.gamepads then self.gamepads:refresh(); return {type="gamepad_changed"} end
+ if (e.type==0x605 or e.type==0x606 or e.type==0x650 or e.type==0x651 or e.type==0x653 or e.type==0x654) and self.gamepads then
+  self.gamepads:refresh(); return {type="gamepad_changed"}
+ end
  if e.type==0x403 then
   if tonumber(e.wheel.windowID)==self.window_id then return {type="mouse_wheel",y=e.wheel.y} end
   return {type="other"}
