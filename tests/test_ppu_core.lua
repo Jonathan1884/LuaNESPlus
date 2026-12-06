@@ -72,7 +72,7 @@ eq(render_inc_32.scroll_addr_5_14, 0x3000, "$2007 rendering access increments fi
 local render_inc_wrap = make_rendering_increment_ppu(1, 31, 0x7000)
 render_inc_wrap:update_vram_addr()
 eq(render_inc_wrap.scroll_addr_0_4, 0, "$2007 rendering access wraps coarse X")
-eq(render_inc_wrap.scroll_addr_5_14, 0x0400, "$2007 rendering access wraps fine Y and coarse Y correctly")
+eq(render_inc_wrap.scroll_addr_5_14, 0x0420, "$2007 rendering access wraps fine Y and increments coarse Y correctly")
 
 -- Outside rendering, the PPUCTRL increment mode remains a linear +1/+32.
 local blank_inc_one = make_ppu({
