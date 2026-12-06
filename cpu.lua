@@ -173,9 +173,9 @@ end
 -- one complete CPU cycle and preserve the value currently present on D0-D7.
 -- The legacy instruction path remains available while opcodes are migrated
 -- to explicit per-cycle execution.
-function CPU:read_cycle(addr)
+function CPU:read_cycle(addr, known_value)
     addr = band(addr, 0xffff)
-    local value = band(self:fetch(addr), 0xff)
+    local value = band(known_value == nil and self:fetch(addr) or known_value, 0xff)
     self.addr = addr
     self.data_bus = value
     self.clk = self.clk + CLK[1]
@@ -1324,32 +1324,35 @@ function CPU:_run_once()
     -- Cycle-accurate path for implied instructions, conditional branches,
     -- and JSR. All remaining opcodes continue through the original fast
     -- instruction path until their microcycles are migrated.
-    local opcode = self:read_cycle(self._pc)
+    local opcode_addr = self._pc
+    local opcode = self:fetch(opcode_addr)
     self.opcode = opcode
-    self._pc = band(self._pc + 1, 0xffff)
     local operationData = DISPATCH[opcode]
     local operation = operationData[1]
 
     if CYCLE_IMPLIED[opcode] then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
         self._cycle_mode = true
         self:read_cycle(self._pc) -- implied-mode dummy read
         operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
         self._cycle_mode = false
     elseif CYCLE_BRANCH[opcode] then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
         self._cycle_mode = true
         operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
         self._cycle_mode = false
     elseif opcode == 0x20 then
+        self:read_cycle(opcode_addr, opcode)
+        self._pc = band(self._pc + 1, 0xffff)
         self._cycle_mode = true
         operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
         self._cycle_mode = false
     else
-        -- Legacy instructions historically include opcode fetch in their
-        -- aggregate cycle count, so undo the explicit fetch clock here.
-        self.clk = self.clk - CLK[1]
-        self.opcode = self:fetch(self._pc - 1)
-        operationData = DISPATCH[self.opcode]
-        operation = operationData[1]
+        -- Legacy instructions retain their original aggregate timing and
+        -- perform their opcode fetch through the original unclocked path.
+        self._pc = band(self._pc + 1, 0xffff)
         operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
     end
     self._pc = band(self._pc, 0xffff)
