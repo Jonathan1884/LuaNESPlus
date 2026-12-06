@@ -62,6 +62,13 @@ local nes2_header = {
 }
 test_header_region(nes2_header, "PAL", "NES 2.0")
 
+local header_path = os.tmpname()
+local header_file = assert(io.open(header_path, "wb"))
+assert(header_file:write(string.char(unpack(nes2_header))))
+assert(header_file:close())
+assert(ROM.detect_region(header_path) == "PAL", "region probe selects PAL before core construction")
+os.remove(header_path)
+
 CPU.configure_timing("NTSC")
 PPU.configure_timing("NTSC")
 APU.configure_timing("NTSC")
