@@ -152,6 +152,7 @@ local function init_gl(self)
   self.gl=g; self.gl_program=program; self.gl_uniform=g.GetUniformLocation(program,"uFrame")
   g.UseProgram(program); g.Uniform1i(self.gl_uniform,0)
  end
+ self.gl=g
  g.GenTextures(1,self.gl_texture); g.BindTexture(C.GL_TEXTURE_2D,self.gl_texture[0])
  g.TexParameteri(C.GL_TEXTURE_2D,C.GL_TEXTURE_MIN_FILTER,C.GL_NEAREST)
  g.TexParameteri(C.GL_TEXTURE_2D,C.GL_TEXTURE_MAG_FILTER,C.GL_NEAREST)
