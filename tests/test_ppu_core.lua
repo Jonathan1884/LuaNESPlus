@@ -97,10 +97,30 @@ nametable_ppu:poke_2007(nil, 0x66)
 eq(nametable_ppu.nmt_ref[0][0], 0x66, "nametable write without LUT tracking")
 
 -- A12 monitoring must install the instance method, not a nil global.
-local monitor_ppu = make_ppu({ a12_state = false })
-monitor_ppu:monitor_a12_rising_edge({})
+local a12_signals = 0
+local monitor = {
+    a12_signaled = function(self, clock)
+        eq(self, monitor, "A12 callback receiver")
+        eq(clock, 1234, "A12 callback clock")
+        a12_signals = a12_signals + 1
+    end
+}
+local monitor_ppu = make_ppu({
+    a12_state = false,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x1000,
+    io_addr = 0x1000,
+    vclk = 300,
+    hclk = 10,
+    cpu = { current_clock = function() return 1234 end }
+})
+monitor_ppu:monitor_a12_rising_edge(monitor)
 eq(monitor_ppu.update_scroll_address_line, monitor_ppu.update_scroll_address_line_monitor_a12,
     "A12 monitor installs scroll-address callback")
+monitor_ppu:update_scroll_address_line()
+eq(a12_signals, 1, "scroll A12 rising edge notifies mapper")
+monitor_ppu:update_address_line()
+eq(a12_signals, 1, "same A12 level does not notify twice")
 
 -- Reset must discard a suspended PPU coroutine so the next run starts a new frame.
 local reset_palette = {}
@@ -109,6 +129,7 @@ local reset_ppu = make_ppu({
     conf = { sprite_limit = true },
     cpu = { add_mappings = function() error("mapping=false must skip CPU mappings") end },
     palette = reset_palette,
+    output_color = {},
     nmt_mem = { [0] = {}, [1] = {} },
     nmt_ref = {},
     fiber = function() end,
