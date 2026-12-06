@@ -23,8 +23,8 @@ static void release_devices(void) {
     int i;
     for (i = 0; i < g_count; ++i) {
         if (g_devices[i]) {
-            IDirectInputDevice8_Unacquire(g_devices[i]);
-            IDirectInputDevice8_Release(g_devices[i]);
+            g_devices[i]->lpVtbl->Unacquire(g_devices[i]);
+            g_devices[i]->lpVtbl->Release(g_devices[i]);
             g_devices[i] = NULL;
         }
     }
@@ -42,7 +42,7 @@ static BOOL CALLBACK set_axis_range(const DIDEVICEOBJECTINSTANCEW *object, VOID 
     range.diph.dwHow = DIPH_BYID;
     range.lMin = -32768;
     range.lMax = 32767;
-    IDirectInputDevice8_SetProperty(device, DIPROP_RANGE, &range.diph);
+    device->lpVtbl->SetProperty(device, DIPROP_RANGE, &range.diph);
     return DIENUM_CONTINUE;
 }
 
@@ -51,21 +51,21 @@ static BOOL CALLBACK add_device(const DIDEVICEINSTANCEW *instance, VOID *context
     HRESULT hr;
     (void)context;
     if (g_count >= LNP_MAX_DEVICES) return DIENUM_STOP;
-    hr = IDirectInput8_CreateDevice(g_input, &instance->guidInstance, &device, NULL);
+    hr = g_input->lpVtbl->CreateDevice(g_input, &instance->guidInstance, &device, NULL);
     if (FAILED(hr) || !device) return DIENUM_CONTINUE;
-    hr = IDirectInputDevice8_SetDataFormat(device, &c_dfDIJoystick2);
+    hr = device->lpVtbl->SetDataFormat(device, &c_dfDIJoystick2);
     if (FAILED(hr)) {
-        IDirectInputDevice8_Release(device);
+        device->lpVtbl->Release(device);
         return DIENUM_CONTINUE;
     }
-    hr = IDirectInputDevice8_SetCooperativeLevel(
+    hr = device->lpVtbl->SetCooperativeLevel(
         device, g_window, DISCL_BACKGROUND | DISCL_NONEXCLUSIVE);
     if (FAILED(hr)) {
         IDirectInputDevice8_Release(device);
         return DIENUM_CONTINUE;
     }
-    IDirectInputDevice8_EnumObjects(device, set_axis_range, device, DIDFT_AXIS);
-    IDirectInputDevice8_Acquire(device);
+    device->lpVtbl->EnumObjects(device, set_axis_range, device, DIDFT_AXIS);
+    device->lpVtbl->Acquire(device);
     g_devices[g_count] = device;
     wcsncpy_s(g_names[g_count], MAX_PATH, instance->tszProductName, _TRUNCATE);
     ++g_count;
@@ -76,7 +76,7 @@ __declspec(dllexport) int __stdcall LNP_DInputInitialize(void *window_handle) {
     HRESULT hr;
     release_devices();
     if (g_input) {
-        IDirectInput8_Release(g_input);
+        g_input->lpVtbl->Release(g_input);
         g_input = NULL;
     }
     g_window = (HWND)window_handle;
@@ -84,7 +84,7 @@ __declspec(dllexport) int __stdcall LNP_DInputInitialize(void *window_handle) {
     hr = DirectInput8Create(GetModuleHandleW(NULL), DIRECTINPUT_VERSION,
                             &IID_IDirectInput8W, (void **)&g_input, NULL);
     if (FAILED(hr) || !g_input) return 0;
-    hr = IDirectInput8_EnumDevices(g_input, DI8DEVCLASS_GAMECTRL, add_device,
+    hr = g_input->lpVtbl->EnumDevices(g_input, DI8DEVCLASS_GAMECTRL, add_device,
                                    NULL, DIEDFL_ATTACHEDONLY);
     return SUCCEEDED(hr) ? 1 : 0;
 }
@@ -106,14 +106,14 @@ __declspec(dllexport) int __stdcall LNP_DInputGetState(int index, LNP_DINPUT_STA
     DIJOYSTATE2 state;
     HRESULT hr;
     if (!out || index < 0 || index >= g_count || !g_devices[index]) return 0;
-    hr = IDirectInputDevice8_Poll(g_devices[index]);
+    hr = g_devices[index]->lpVtbl->Poll(g_devices[index]);
     if (FAILED(hr)) {
-        IDirectInputDevice8_Acquire(g_devices[index]);
+        g_devices[index]->lpVtbl->Acquire(g_devices[index]);
         hr = IDirectInputDevice8_Poll(g_devices[index]);
     }
     if (FAILED(hr)) return 0;
     memset(&state, 0, sizeof(state));
-    hr = IDirectInputDevice8_GetDeviceState(g_devices[index], sizeof(state), &state);
+    hr = g_devices[index]->lpVtbl->GetDeviceState(g_devices[index], sizeof(state), &state);
     if (hr == DIERR_INPUTLOST || hr == DIERR_NOTACQUIRED) {
         IDirectInputDevice8_Acquire(g_devices[index]);
         hr = IDirectInputDevice8_GetDeviceState(g_devices[index], sizeof(state), &state);
@@ -141,8 +141,3 @@ __declspec(dllexport) void __stdcall LNP_DInputShutdown(void) {
     g_window = NULL;
 }
 
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
-    (void)instance; (void)reserved;
-    if (reason == DLL_PROCESS_DETACH) LNP_DInputShutdown();
-    return TRUE;
-}
