@@ -301,8 +301,14 @@ function ROM:parse_header(buf, str)
     if ram_size > 0x2000 then
         error("This mapper implementation supports at most 8 KiB of PRG-RAM")
     end
-    if self.chr_ram_size > 0x2000 then
-        error("This PPU/mapper implementation supports at most 8 KiB of CHR-RAM")
+    if chr_banks == 0 then
+        -- The current PPU maps an 8 KiB CHR address window. Smaller NES 2.0
+        -- CHR-RAM layouts need board-specific mirroring that is not present.
+        if self.chr_ram_size == 0 then
+            self.chr_ram_size = 0x2000
+        elseif self.chr_ram_size ~= 0x2000 then
+            error("This PPU/mapper implementation requires exactly 8 KiB of CHR-RAM")
+        end
     end
 
     if is_nes2 and self.region ~= "NTSC" and self.region ~= "Multi-region" then
