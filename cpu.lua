@@ -33,7 +33,8 @@ CPU.TIMING_PROFILES = {
 }
 CPU.ClockRates = {
     Ntsc = 236250000 / (11 * 12),
-    Pal = 425627400 / (16 * 16)
+    Pal = 425627400 / (16 * 16),
+    Dendy = 425627400 / (16 * 15)
 }
 
 do
