@@ -595,7 +595,8 @@ function Gui:open_input_editor(binding)
 end
 function Gui:open_game_properties(game)
  if self.game_properties then self.game_properties:close() end
- local profile=game.profile or Profiles.load(game)
+ local source=game.profile or Profiles.load(game)
+ local profile={}; for key,value in pairs(source) do profile[key]=value end
  local window,err=GameProperties.new(self.p,game,profile,function(updated)
   self.selected=updated
   self.status="Saved properties for "..updated.title.."."
