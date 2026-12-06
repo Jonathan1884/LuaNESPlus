@@ -130,9 +130,9 @@ function CPU:current_clock()
 end
 
 function CPU:peek_nop(_addr)
-    -- Unmapped CPU space is open bus: it returns the last value driven by
-    -- the CPU or a device rather than deriving a value from the address.
-    return self.data
+    -- Unmapped CPU space is open bus: return the last value driven on the
+    -- CPU data bus, not an unrelated internal ALU temporary.
+    return self.data_bus
 end
 
 function CPU:peek_jam_1(addr)
@@ -151,7 +151,8 @@ end
 function CPU:read_ram(addr)
     local value = self.ram[band(addr, RAM_SIZE - 1)]
     if type(value) == "number" then
-        self.data_bus = band(value, 0xff)
+        self.data = band(value, 0xff)
+        self.data_bus = self.data
     end
     return value
 end
@@ -159,6 +160,7 @@ end
 function CPU:write_ram(addr, value)
     value = band(value, 0xff)
     self.ram[band(addr, RAM_SIZE - 1)] = value
+    self.data = value
     self.data_bus = value
     return value
 end
@@ -182,8 +184,16 @@ function CPU:fetch(addr)
     local value = self._fetch[addr](addr)
     if value ~= nil then
         self.data = band(value, 0xff)
+        self.data_bus = self.data
     end
-    return self.data
+
+    -- Optional trace timestamps are advanced independently of aggregate
+    -- instruction timing. Outside an instruction there is no synthetic cycle.
+    if self.bus_trace and self._bus_cycle_clock ~= nil then
+        self._bus_cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
+        self.bus_trace(self, "read", addr, self.data_bus, self._bus_cycle_clock)
+    end
+    return self.data_bus
 end
 
 function CPU:store(addr, value)
@@ -193,8 +203,14 @@ function CPU:store(addr, value)
     -- The CPU's write cycle drives all eight data-bus bits.
     value = band(value, 0xff)
     self.data = value
+    self.data_bus = value
     self.bus_addr = addr
     self.bus_rw = "write"
+
+    if self.bus_trace and self._bus_cycle_clock ~= nil then
+        self._bus_cycle_clock = self._bus_cycle_clock + CPU.RP2A03_CC
+        self.bus_trace(self, "write", addr, value, self._bus_cycle_clock)
+    end
     -- Keep mapper/device callbacks from receiving values wider than a byte.
     return self._store[addr](addr, value)
 end
@@ -242,6 +258,7 @@ function CPU:reset()
     self.bus_rw = nil
     self.opcode = nil
     self._cycle_mode = false
+    self._bus_cycle_clock = nil
 
     self._a = 0
     self._x = 0
@@ -1318,38 +1335,34 @@ function CPU:_run_once()
         return
     end
 
-    if CPU.IMPLIED_DUMMY_READ[self.opcode] then self:fetch(self._pc) end
-    local operationData = DISPATCH[self.opcode]
+    -- This core currently executes most instructions through its established
+    -- instruction helpers, which own their aggregate timing and bus accesses.
+    -- Do not dispatch from self.opcode before fetching it: that value is nil
+    -- after reset and was the source of the operationData/CYCLE_* crashes.
+    self._bus_cycle_clock = self.clk
+    local opcode_addr = self._pc
+    local opcode = self:fetch(opcode_addr)
+    self.opcode = opcode
+    self._pc = band(opcode_addr + 1, 0xffff)
+
+    if CPU.IMPLIED_DUMMY_READ[opcode] then
+        self:fetch(self._pc)
+    end
+
+    local operationData = DISPATCH[opcode]
+    if not operationData then
+        self._bus_cycle_clock = nil
+        error(string.format("Unimplemented 2A03 opcode $%02X at $%04X",
+            opcode, opcode_addr), 2)
+    end
+
     -- Dispatch entries contain resolved function references, avoiding a
     -- string-keyed CPU table lookup for every emulated instruction.
     local operation = operationData[1]
+    operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
 
-    if CYCLE_IMPLIED[opcode] then
-        self:read_cycle(opcode_addr, opcode)
-        self._pc = band(self._pc + 1, 0xffff)
-        self._cycle_mode = true
-        self:read_cycle(self._pc) -- implied-mode dummy read
-        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
-        self._cycle_mode = false
-    elseif CYCLE_BRANCH[opcode] then
-        self:read_cycle(opcode_addr, opcode)
-        self._pc = band(self._pc + 1, 0xffff)
-        self._cycle_mode = true
-        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
-        self._cycle_mode = false
-    elseif opcode == 0x20 then
-        self:read_cycle(opcode_addr, opcode)
-        self._pc = band(self._pc + 1, 0xffff)
-        self._cycle_mode = true
-        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
-        self._cycle_mode = false
-    else
-        -- Legacy instructions retain their original aggregate timing and
-        -- perform their opcode fetch through the original unclocked path.
-        self._pc = band(self._pc + 1, 0xffff)
-        operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
-    end
     self._pc = band(self._pc, 0xffff)
+    self._bus_cycle_clock = nil
 end
 
 function CPU:_run_once_dbg()
