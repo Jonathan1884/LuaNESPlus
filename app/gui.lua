@@ -241,8 +241,8 @@ function Gui:draw_settings()
   self:hit(240,292,640,42,function(e) self.prefs.volume=clamp((e.x-250)/620,0,1); self.slider_drag=true; self:save() end)
   self.slider={x=250,y=292,w=620}
  elseif self.settings_page=="Graphics" then
-  local names={software="Software",opengl_21="OpenGL 2.1 (GLSL 1.20)",opengl_33="OpenGL 3.3 (GLSL 3.30)",opengl_46="OpenGL 4.6 (GLSL 4.60)",vulkan="Vulkan (not implemented)",d3d11="Direct3D 11 (not implemented)",null="Null"}
-  local choices={"software","opengl_21","opengl_33","opengl_46","vulkan","d3d11","null"}
+  local names={software="Software",opengl_21="OpenGL 2.1 (GLSL 1.20)",opengl_33="OpenGL 3.3 (GLSL 3.30)",opengl_46="OpenGL 4.6 (GLSL 4.60)"}
+  local choices={"software","opengl_21","opengl_33","opengl_46"}
   self:dropdown(250,170,360,"Video backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(v)
    if v=="opengl_21" then self.video_warning=true; return end
    self:apply_video_backend(v,names)
