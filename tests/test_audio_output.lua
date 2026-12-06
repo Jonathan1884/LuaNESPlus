@@ -10,8 +10,11 @@ ffi.copy(values,bytes,#bytes)
 assert(math.abs(tonumber(values[0])-0.5)<1e-6,"first sample is amplified to a useful range")
 assert(math.abs(tonumber(values[1])-0.4975)<1e-5,"DC blocker removes steady-state offset")
 assert(math.abs(tonumber(values[2])-0.4950125)<1e-4,"DC blocker state continues across samples")
-local silent=Emulator.audio_to_f32({0,0,0},state,1)
-local zero=ffi.new("float[3]")
+local silent_samples={}
+for i=1,1000 do silent_samples[i]=0 end
+local silent=Emulator.audio_to_f32(silent_samples,state,1)
+local zero=ffi.new("float[1000]")
 ffi.copy(zero,silent,#silent)
-for i=0,2 do assert(math.abs(tonumber(zero[i]))<1e-5,"silence remains silent after DC blocking") end
+assert(tonumber(zero[0])<0,"DC blocker removes the previous signal after it stops")
+assert(math.abs(tonumber(zero[999]))<1e-5,"DC blocker settles back to silence")
 print("SDL audio conversion tests passed")
