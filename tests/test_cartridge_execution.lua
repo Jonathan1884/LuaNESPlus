@@ -193,7 +193,7 @@ for bank = 1, 2 do
     for i = 1, 0x4000 do fixed_bytes[16 + (bank - 1) * 0x4000 + i] = bank * 0x11 end
 end
 local fixed_rom = ROM:new({ romfile = "fixed-mmc1.nes" }, CPU:new({ loglevel = 0 }),
-    exponent_ppu, "fixed-mmc1.nes", fixed_bytes, "NES\\x1a" .. string.rep("\\0", 12))
+    exponent_ppu, "fixed-mmc1.nes", fixed_bytes, "NES\x1a" .. string.rep("\0", 12))
 fixed_rom:reset()
 eq(fixed_rom.submapper, 5, "MMC1 fixed-PRG submapper")
 eq(fixed_rom.prg_ref[0x8001], 0x11, "MMC1 submapper 5 lower fixed bank")
@@ -208,7 +208,7 @@ for bank = 1, 3 do
 end
 local ux_cpu = CPU:new({ loglevel = 0 })
 local ux_rom = ROM:new({ romfile = "uxrom.nes" }, ux_cpu, exponent_ppu,
-    "uxrom.nes", ux_bytes, "NES\\x1a" .. string.rep("\\0", 12))
+    "uxrom.nes", ux_bytes, "NES\x1a" .. string.rep("\0", 12))
 ux_rom:reset()
 ux_cpu:store(0x8000, 0x02) -- ROM byte $03 AND write $02 selects the third PRG bank.
 eq(ux_rom.prg_ref[0x8001], 0x33, "UxROM submapper 2 bus-conflict bank selection")
