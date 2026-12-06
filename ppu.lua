@@ -101,8 +101,17 @@ RP2C02_CC =
 local SHORT_FRAME = true
 
 function PPU.configure_timing(region)
+    region = region or "NTSC"
+    local profile = CPU.TIMING_PROFILES[region]
+    if not profile then
+        error("Unsupported PPU timing region: " .. tostring(region), 2)
+    end
     local pal = region == "PAL"
-    PPU.RP2C02_CC = pal and 5 or 4
+    PPU.TIMING_REGION = region
+    PPU.MASTER_CLOCK_HZ = CPU.MASTER_CLOCK_HZ
+    PPU.PPU_CLOCK_HZ = CPU.PPU_CLOCK_HZ
+    PPU.DOTS_PER_CPU_CYCLE = CPU.PPU_DOTS_PER_CPU_CYCLE
+    PPU.RP2C02_CC = profile.ppu_divider
     PPU.RP2C02_HACTIVE = PPU.RP2C02_CC * 256
     PPU.RP2C02_HBLANK = PPU.RP2C02_CC * 85
     PPU.RP2C02_HSYNC = PPU.RP2C02_HACTIVE + PPU.RP2C02_HBLANK
@@ -117,6 +126,18 @@ function PPU.configure_timing(region)
     PPU.RP2C02_HVSYNC_0 = PPU.RP2C02_VSYNC * PPU.RP2C02_HSYNC
     PPU.RP2C02_HVSYNC_1 = pal and PPU.RP2C02_HVSYNC_0
         or (PPU.RP2C02_HVSYNC_0 - PPU.RP2C02_CC)
+
+    -- Frame rate follows the crystal and real PPU dot count, not a rounded
+    -- nominal 60/50 Hz target. NTSC rendering skips one dot on alternate frames.
+    PPU.FRAME_DOTS = PPU.RP2C02_VSYNC * 341
+    PPU.FRAME_MASTER_CLOCKS =
+        PPU.RP2C02_HVSYNC_0 - (pal and 0 or PPU.RP2C02_CC / 2)
+    PPU.FRAME_RATE_HZ = PPU.MASTER_CLOCK_HZ / PPU.FRAME_MASTER_CLOCKS
+    PPU.FRAME_RATE_HZ_NO_SHORT_FRAME =
+        PPU.MASTER_CLOCK_HZ / PPU.RP2C02_HVSYNC_0
+    PPU.FRAME_DURATION_SECONDS = 1 / PPU.FRAME_RATE_HZ
+    PPU.CPU_CYCLES_PER_SCANLINE =
+        PPU.RP2C02_HSYNC / CPU.RP2A03_CC
     PPU.DUMMY_FRAME = {
         PPU.RP2C02_HVINT / PPU.RP2C02_CC - PPU.HCLOCK_DUMMY,
         PPU.RP2C02_HVINT,
@@ -133,7 +154,10 @@ function PPU.configure_timing(region)
     BOOT_FRAME = PPU.BOOT_FRAME
     DUMMY_FRAME = PPU.DUMMY_FRAME
     RP2C02_CC = PPU.RP2C02_CC
+    return profile
 end
+
+PPU.configure_timing("NTSC")
 --------------------------------------------------------------------------------------------------------------------
 -- initialization
 local any_show
