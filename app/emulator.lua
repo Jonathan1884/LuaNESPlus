@@ -5,6 +5,7 @@ local M={}
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
+local AUDIO_GAIN=2
 local GAMEPAD_DEFAULT={
  a="south",b="east",select="back",start="start",
  up="dpad-up",down="dpad-down",left="dpad-left",right="dpad-right"
@@ -57,6 +58,22 @@ local function configure_execution_engine(prefs)
   jit.off()
  end
 end
+function M.audio_to_f32(samples,state,volume)
+ local out=ffi.new("float[?]",math.max(1,#samples))
+ local previous_input=state and state.previous_input or 0
+ local previous_output=state and state.previous_output or 0
+ local gain=AUDIO_GAIN*(tonumber(volume) or 1)
+ for i=1,#samples do
+  local input=tonumber(samples[i]) or 0
+  local filtered=input-previous_input+0.995*previous_output
+  previous_input=input; previous_output=filtered
+  filtered=filtered*gain
+  if filtered>1 then filtered=1 elseif filtered< -1 then filtered=-1 end
+  out[i-1]=filtered
+ end
+ if state then state.previous_input=previous_input; state.previous_output=previous_output end
+ return ffi.string(out,#samples*ffi.sizeof("float"))
+end
 function M.new(path,platform,prefs)
  if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
  prefs=prefs or {}
@@ -69,11 +86,16 @@ function M.new(path,platform,prefs)
   a=Pad.A,b=Pad.B,select=Pad.SELECT,start=Pad.START,
   up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
  }
- local nes=NES:new({file=path,loglevel=0})
+ local audio_rate=tonumber(prefs.audio_rate) or 44100
+ local nes=NES:new({file=path,loglevel=0,audio_rate=audio_rate})
  nes:reset()
+ local audio_state={previous_input=0,previous_output=0}
+ local audio_ok,audio_error=true,nil
+ if platform.open_audio_stream then audio_ok,audio_error=platform:open_audio_stream(audio_rate) end
  return setmetatable({
   nes=nes,platform=platform,prefs=prefs or {},keys={},closed=false,
-  frames=0,game_path=path
+  frames=0,game_path=path,audio_state=audio_state,audio_enabled=audio_ok==true,
+  audio_error=audio_error
  },{__index=M})
 end
 function M:set_key(name,down)
@@ -97,6 +119,14 @@ end
 function M:step()
  if self.closed then return nil,"Emulator is closed" end
  self.nes:run_once()
+ if self.audio_enabled and self.platform.queue_audio then
+  local samples=self.nes.cpu.apu:take_output()
+  if #samples>0 then
+   local bytes=M.audio_to_f32(samples,self.audio_state,1)
+   local queued,queue_error=self.platform:queue_audio(bytes,#samples,self.prefs.volume)
+   if not queued then self.audio_enabled=false; self.audio_error=queue_error end
+  end
+ end
  local pixels,palette,why=M.frame_to_indexed(self.nes.cpu.ppu)
  if not pixels then return nil,why end
  local ok,err=self.platform:present_indexed_frame(pixels,WIDTH,HEIGHT,palette)
@@ -108,6 +138,7 @@ function M:shutdown()
  if self.closed then return end
  self.closed=true
  if self.nes and self.nes.rom then pcall(self.nes.rom.save_battery,self.nes.rom) end
+ if self.platform and self.platform.close_audio_stream then pcall(self.platform.close_audio_stream,self.platform) end
  self.nes=nil
 end
 return M

@@ -5,6 +5,8 @@ local FolderDialog=require("app.folder_dialog")
 ffi.cdef[[
 typedef unsigned char Uint8; typedef unsigned int Uint32; typedef unsigned long long Uint64;
 typedef struct SDL_Window SDL_Window; typedef struct SDL_Renderer SDL_Renderer;
+typedef struct SDL_AudioStream SDL_AudioStream;
+typedef struct SDL_AudioSpec { Uint32 format; int channels; int freq; } SDL_AudioSpec;
 typedef struct SDL_Texture SDL_Texture; typedef struct SDL_Surface SDL_Surface; typedef struct TTF_Font TTF_Font;
 typedef struct SDL_FRect { float x,y,w,h; } SDL_FRect;
 typedef struct SDL_Color { Uint8 r,g,b,a; } SDL_Color;
@@ -21,6 +23,11 @@ typedef struct SDL_WindowEvent { Uint32 type; Uint32 reserved; Uint64 timestamp;
 typedef struct SDL_MouseWheelEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; Uint32 which; float x,y; int direction; float mouse_x,mouse_y; } SDL_MouseWheelEvent;
 typedef union SDL_Event { Uint32 type; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseWheelEvent wheel; Uint8 padding[128]; } SDL_Event;
 bool SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
+SDL_AudioStream *SDL_OpenAudioDeviceStream(Uint32, const SDL_AudioSpec*, void*, void*);
+bool SDL_PutAudioStreamData(SDL_AudioStream*, const void*, int);
+bool SDL_ResumeAudioStreamDevice(SDL_AudioStream*);
+bool SDL_SetAudioStreamGain(SDL_AudioStream*, float);
+void SDL_DestroyAudioStream(SDL_AudioStream*);
 Uint32 SDL_GetWindowID(SDL_Window*);
 SDL_Window *SDL_CreateWindow(const char*,int,int,Uint32); SDL_Renderer *SDL_CreateRenderer(SDL_Window*,const char*); void SDL_GetWindowSize(SDL_Window*,int*,int*);
 void SDL_DestroyWindow(SDL_Window*); void SDL_DestroyRenderer(SDL_Renderer*);
@@ -79,6 +86,32 @@ function M.new()
  local okpad,Gamepad=pcall(require,"app.gamepad_sdl")
  if okpad then local okgame,pad=pcall(Gamepad.new,sdl); if okgame then self.gamepads=pad end end
  return self
+end
+function M:open_audio_stream(rate)
+ if self.audio_stream then self:close_audio_stream() end
+ local spec=ffi.new("SDL_AudioSpec",{0x8120,1,tonumber(rate) or 44100}) -- AUDIO_F32 little-endian, mono
+ local stream=self.sdl.SDL_OpenAudioDeviceStream(0xffffffff,spec,nil,nil)
+ if stream==nil then return nil,"Could not open SDL playback stream: "..geterr(self.sdl) end
+ if not self.sdl.SDL_ResumeAudioStreamDevice(stream) then
+  self.sdl.SDL_DestroyAudioStream(stream)
+  return nil,"Could not start SDL playback stream: "..geterr(self.sdl)
+ end
+ self.audio_stream=stream
+ return true
+end
+function M:queue_audio(data,sample_count,volume)
+ if not self.audio_stream then return nil,"SDL audio stream is not open" end
+ if type(data)~="string" or #data~=sample_count*4 then return nil,"Invalid float audio buffer" end
+ if not self.sdl.SDL_SetAudioStreamGain(self.audio_stream,math.max(0,math.min(1,tonumber(volume) or 1))) then
+  return nil,"Could not set SDL audio gain: "..geterr(self.sdl)
+ end
+ if not self.sdl.SDL_PutAudioStreamData(self.audio_stream,data,#data) then
+  return nil,"Could not queue SDL audio: "..geterr(self.sdl)
+ end
+ return true
+end
+function M:close_audio_stream()
+ if self.audio_stream then self.sdl.SDL_DestroyAudioStream(self.audio_stream); self.audio_stream=nil end
 end
 function M:scale()
  -- Layout coordinates are proportional to the current client area.
@@ -340,6 +373,7 @@ function M:choose_folder(_default_path,callback)
  else callback(nil,"cancelled") end
 end
 function M:shutdown()
+ self:close_audio_stream()
  self:close_credits()
  if self.video then self.video:shutdown(); self.video=nil end
  if self.gamepads then self.gamepads:shutdown() end

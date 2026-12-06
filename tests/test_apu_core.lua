@@ -92,4 +92,12 @@ local timed_dmc = DMC:new({}, {
 timed_dmc:poke_0(0x4010, 0x0f)
 eq(dmc_update_calls, 1, "DMC rate register synchronizes APU")
 
+-- The frontend consumes one completed frame of audio exactly once.
+apu.output = { 0.125, 0.25, 0.5 }
+local frame_samples = apu:take_output()
+eq(#frame_samples, 3, "APU exposes completed frame samples")
+near(frame_samples[1], 0.125, 1e-12, "APU first output sample")
+eq(#apu.output, 0, "APU output queue is detached after consumption")
+eq(#apu:take_output(), 0, "APU does not replay consumed samples")
+
 print("APU core regression tests passed")
