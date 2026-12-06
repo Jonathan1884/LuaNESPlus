@@ -151,10 +151,11 @@ end
 function M:present() self.sdl.SDL_RenderPresent(self.renderer) end
 -- Emulator-core contract: pixels is a width*height byte string of palette indices.
 -- Palette is an array of {r,g,b} triples. Call between begin() and present().
-function M:set_video_backend(backend)
+function M:set_video_backend(backend,options)
  local Video=require("app.video")
  local old=self.video
- local next_video,why=Video.new(self,{backend=backend})
+ options=options or {}
+ local next_video,why=Video.new(self,{backend=backend,glsl=options.glsl})
  if not next_video then return nil,why end
  self.video=next_video
  if old then old:shutdown() end
