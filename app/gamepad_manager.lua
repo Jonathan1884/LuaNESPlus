@@ -1,6 +1,6 @@
 -- Selects exactly one controller API according to the user's backend setting.
 local M={}; M.__index=M
-function M.new(sdl)
+function M.new(sdl,window)
  local self=setmetatable({adapters={},errors={}},M)
  local modules={
   sdl="app.gamepad_sdl",
@@ -10,7 +10,7 @@ function M.new(sdl)
  for name,path in pairs(modules) do
   local ok,mod=pcall(require,path)
   if ok then
-   local made,adapter=pcall(mod.new,sdl)
+   local made,adapter=pcall(mod.new,sdl,window)
    if made and adapter then self.adapters[name]=adapter
    else self.errors[name]=tostring(adapter) end
   else self.errors[name]=tostring(mod) end
