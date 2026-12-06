@@ -130,9 +130,10 @@ function PPU.configure_timing(region)
     -- Frame rate follows the crystal and real PPU dot count, not a rounded
     -- nominal 60/50 Hz target. NTSC rendering skips one dot on alternate frames.
     PPU.FRAME_DOTS = PPU.RP2C02_VSYNC * 341
+    PPU.FRAME_DOTS_AVERAGE = PPU.FRAME_DOTS - (pal and 0 or 0.5)
     PPU.FRAME_MASTER_CLOCKS =
         PPU.RP2C02_HVSYNC_0 - (pal and 0 or PPU.RP2C02_CC / 2)
-    PPU.FRAME_RATE_HZ = PPU.MASTER_CLOCK_HZ / PPU.FRAME_MASTER_CLOCKS
+    PPU.FRAME_RATE_HZ = PPU.PPU_CLOCK_HZ / PPU.FRAME_DOTS_AVERAGE
     PPU.FRAME_RATE_HZ_NO_SHORT_FRAME =
         PPU.MASTER_CLOCK_HZ / PPU.RP2C02_HVSYNC_0
     PPU.FRAME_DURATION_SECONDS = 1 / PPU.FRAME_RATE_HZ
