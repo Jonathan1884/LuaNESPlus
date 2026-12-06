@@ -53,7 +53,7 @@ end
 rgb_eq(defacto[1], 102, 102, 102, "defacto base color")
 rgb_eq(defacto[2], 0, 42, 136, "defacto blue")
 rgb_eq(defacto[65], 102, 81, 82, "defacto red emphasis")
-rgb_eq(defacto[193], 79, 95, 67, "defacto green emphasis")
+rgb_eq(defacto[129], 79, 95, 67, "defacto green emphasis")
 rgb_eq(defacto[449], 71, 71, 71, "defacto combined emphasis")
 
 rgb_eq(nestopia[1], 102, 102, 102, "Nestopia base color")
