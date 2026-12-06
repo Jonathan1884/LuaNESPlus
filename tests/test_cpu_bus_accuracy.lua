@@ -78,6 +78,7 @@ eq(cpu.clk, CPU.CLK[2], "implied NOP consumes two cycles")
 -- CPU internal data bus holds its previous value on a callback that models
 -- an undriven/open-bus read, and writes drive the bus immediately.
 cpu.data = 0x5a
+eq(cpu:fetch(0x5000), 0x5a, "unmapped CPU address returns held data bus")
 cpu:add_mappings(0x1234, function() return nil end, CPU.UNDEFINED)
 eq(cpu:fetch(0x1234), 0x5a, "undriven CPU read retains data bus")
 cpu:store(0x1234, 0xa7)
