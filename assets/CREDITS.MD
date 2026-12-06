@@ -1,12 +1,19 @@
-# **LuaNESPlus**
+# LuaNESPlus
 
-**LuaNESPlus is a fork of LuaNES meant to improve the flaws**
+**A standalone NES emulator frontend built with LuaJIT and SDL3.**
 
-**and bugs of the old version, including a fixed, dolphin-inspired**
+## About
 
-**GUI.**
+LuaNESPlus is a fork of LuaNES focused on improving the original project's
+bugs, accuracy, usability, and overall presentation. It features a
+Dolphin-inspired desktop interface and a standalone Windows runtime.
 
+## Build Information
 
+**Build 20 — Pre-Release**
 
-**Build 20 (Pre-Release) - 12/5/2026**
+Released: December 5, 2026
 
+---
+
+*Thank you for checking out LuaNESPlus!*

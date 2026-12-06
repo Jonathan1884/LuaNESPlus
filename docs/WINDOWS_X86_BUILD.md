@@ -30,8 +30,9 @@ Install:
 3. **Windows Resource Compiler (rc.exe)** from the Windows SDK; needed only
    when embedding the optional app icon.
 4. **PowerShell 5.1 or later**.
-5. **32-bit SDL3 runtime** and **32-bit SDL_ttf 3.x runtime** from official
-   SDL releases. Use a matching SDL3/SDL_ttf release pair.
+5. **32-bit SDL3 runtime**, **32-bit SDL_ttf 3.x runtime**, and
+   **32-bit SDL_image 3.x runtime** from official SDL releases. Use matching
+   SDL3, SDL_ttf, and SDL_image release versions.
 6. Font files listed in assets/fonts/README.md. At minimum,
    NotoSans-Regular.ttf is required by the current UI. Add the CJK and Arabic
    fallback files for full language coverage.
@@ -72,24 +73,26 @@ The launcher uses the x86 MSVC toolchain and statically links its own CRT
 with /MT. LuaJIT and SDL binaries may still have their own runtime dependency;
 inspect those separately.
 
-## Stage SDL3 and SDL_ttf
+## Stage SDL3, SDL_ttf and SDL_image
 
 Create vendor\win32 if it does not exist and copy in the **x86** runtime
 files from the matching SDL3 and SDL_ttf release packages:
 
     vendor\win32\SDL3.dll
     vendor\win32\SDL3_ttf.dll
+    vendor\win32\SDL3_image.dll
 
-Also copy every non-Windows DLL required by that particular SDL_ttf build into
-the same directory. The exact transitive set depends on how that release was
-built; do not guess it from another package. Inspect the binaries with:
+Also copy every non-Windows DLL required by the selected SDL_ttf and SDL_image
+builds into the same directory. The exact transitive set depends on how those
+releases were built; do not guess it from another package. Inspect the binaries with:
 
     dumpbin /dependents vendor\win32\SDL3_ttf.dll
+    dumpbin /dependents vendor\win32\SDL3_image.dll
     dumpbin /dependents vendor\win32\SDL3.dll
 
-Typical optional dependencies in dynamically linked SDL_ttf builds may include
-FreeType, HarfBuzz, Graphite2, PNG/zlib, Brotli, BZip2, or gettext/iconv
-libraries. Include only the DLLs actually required by the chosen release, and
+Typical optional dependencies in dynamically linked SDL_ttf/SDL_image builds
+may include FreeType, HarfBuzz, Graphite2, PNG/zlib, Brotli, BZip2, or
+gettext/iconv libraries. Include only the DLLs actually required by the chosen release, and
 make sure each is x86. Windows system DLLs (kernel32.dll, user32.dll, gdi32.dll,
 advapi32.dll, shell32.dll, ole32.dll, ucrtbase.dll, etc.) are supplied by
 Windows and must not be copied from random DLL sites.
@@ -125,6 +128,7 @@ Required baseline:
 | lua51.dll | LuaJIT 2.1 runtime; keep this exact filename |
 | SDL3.dll | Window, renderer and event runtime |
 | SDL3_ttf.dll | Text/font rendering runtime |
+| SDL3_image.dll | PNG loading for the Credits banner |
 
 Conditional, depending on the exact prebuilt packages:
 

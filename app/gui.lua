@@ -5,6 +5,8 @@ local Setup=require("app.setup")
 local Settings=require("app.settings")
 local UI=require("app.ui_state")
 local FS=require("app.fs_windows")
+local FileDialog=require("app.file_dialog")
+local Formats=require("app.rom_formats")
 local Metadata=require("app.rom_metadata")
 local Emulator=require("app.emulator")
 local Gui={}; Gui.__index=Gui
@@ -213,7 +215,7 @@ function Gui:toolbar()
  -- Compact Dolphin-style toolbar; no placeholder desktop menu strip.
  self.p:rect(0,0,1120,100,244,245,247)
  local items={
-  {x=14,w=78,t="Open",fn=function() self.status="ROM opening will be connected to the emulator core in a later phase." end},
+  {x=14,w=78,t="Open",fn=function() self:open_rom() end},
   {x=96,w=86,t="Refresh",fn=function() self:scan() end},
   {x=184,w=78,t="Play",fn=function() if self.selected then self:launch_game(self.selected) else self.status="Select a game first." end end},
   {x=264,w=92,t="Stop",fn=function() self:stop_game() end},
@@ -389,6 +391,48 @@ function Gui:draw_controllers()
  end
  if self.input_editor then self:draw_input_editor() end
  self:label(28,688,self.status,C.muted)
+end
+function Gui:open_rom()
+ if self.open_rom_pending then return end
+ self.open_rom_pending=true
+ local ok,path,dialog_error=pcall(FileDialog.choose,self.setup.games_directory)
+ self.open_rom_pending=false
+ if not ok then
+  self.status="Could not open ROM picker: "..tostring(path)
+  return
+ end
+ if not path then
+  if dialog_error~="cancelled" then self.status=tostring(dialog_error or "File selection failed.") end
+  return
+ end
+ if not Formats.is_rom(path) then
+  self.status="Please select a supported NES cartridge image (.nes, .fds, .nez, .unf or .unif)."
+  return
+ end
+ local meta,read_error=Metadata.read(path,FS.read_file)
+ if not meta then
+  self.status="Could not read ROM: "..tostring(read_error)
+  return
+ end
+ local fallback=path:gsub("[/\\\\]+","/"):match("([^/]+)$") or path
+ meta=Metadata.resolve(meta,Metadata.load_dat("assets/dat/nes-roms.dat"),fallback)
+ local game={
+  title=meta.title,path=path,kind="rom",region=meta.region,
+  crc32=meta.crc32,format=meta.format
+ }
+ local found=false
+ for i,entry in ipairs(self.games) do
+  if entry.path==path and not entry.member then
+   self.games[i]=game
+   found=true
+   break
+  end
+ end
+ if not found then self.games[#self.games+1]=game end
+ table.sort(self.games,function(a,b) return a.title:lower()<b.title:lower() end)
+ self.selected=game
+ self.page="Games"
+ self:launch_game(game)
 end
 function Gui:launch_game(game)
  if not game or type(game.path)~="string" then self.status="No valid cartridge selected."; return end

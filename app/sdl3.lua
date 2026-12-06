@@ -38,7 +38,7 @@ bool SDL_RenderPresent(SDL_Renderer*); bool SDL_RenderLine(SDL_Renderer*,float,f
 void SDL_DestroyTexture(SDL_Texture*); SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer*,SDL_Surface*);
 bool SDL_GetTextureSize(SDL_Texture*,float*,float*);
 void SDL_DestroySurface(SDL_Surface*); void SDL_Delay(Uint32);
-bool TTF_Init(void); void TTF_Quit(void); bool TTF_SetFontDirection(TTF_Font*,int); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
+bool TTF_Init(void); void TTF_Quit(void); bool TTF_SetFontDirection(TTF_Font*,int); void TTF_SetFontStyle(TTF_Font*,int); TTF_Font *TTF_OpenFont(const char*,float); void TTF_CloseFont(TTF_Font*); bool TTF_AddFallbackFont(TTF_Font*,TTF_Font*);
 SDL_Surface *TTF_RenderText_Blended(TTF_Font*,const char*,unsigned int,SDL_Color);
 bool TTF_GetStringSize(TTF_Font*,const char*,unsigned int,int*,int*);
 ]]
@@ -241,7 +241,7 @@ function M:poll()
  end
  if self.credits and e.type==0x300 and tonumber(e.key.windowID)==self.credits.id then
   if e.key.key==1073741899 or e.key.key==1073741906 then self.credits.scroll=math.max(0,self.credits.scroll-520)
-  elseif e.key.key==1073741902 or e.key.key==1073741905 then self.credits.scroll=math.min(math.max(0,self.credits.content_height-600),self.credits.scroll+520) end
+  elseif e.key.key==1073741902 or e.key.key==1073741905 then self.credits.scroll=math.min(math.max(0,self.credits.content_height-560),self.credits.scroll+520) end
   self:draw_credits(); return {type="other"}
  end
  if self.credits and (e.type==0x400 or e.type==0x401 or e.type==0x402 or e.type==0x300) then
@@ -268,65 +268,155 @@ end
 function M:open_credits()
  if self.credits then return true end
  local f=io.open("assets/CREDITS.MD","rb")
- local content=f and f:read("*a") or "# LuaNESPlus Credits\n\nCREDITS.MD was not found. Add your credits text at assets/CREDITS.MD."
+ local content=f and f:read("*a") or "# LuaNESPlus Credits\n\nCREDITS.MD was not found."
  if f then f:close() end
  local win=self.sdl.SDL_CreateWindow("LuaNESPlus — Credits",760,680,0x20)
  if win==nil then return nil,"Could not create credits window: "..geterr(self.sdl) end
  local renderer=self.sdl.SDL_CreateRenderer(win,"software")
  if renderer==nil then self.sdl.SDL_DestroyWindow(win); return nil,"Could not create credits renderer: "..geterr(self.sdl) end
- local credits={window=win,renderer=renderer,id=tonumber(self.sdl.SDL_GetWindowID(win)),textures={},scroll=0,content_height=0}
- local bold_font=self.ttf.TTF_OpenFont("assets/fonts/NotoSans-Bold.ttf",18)
- local function add_line(line,y,style)
-  local font=style=="bold" and bold_font or self.font
-  local surface=self.ttf.TTF_RenderText_Blended(font or self.font,line,0,ffi.new("SDL_Color",{35,39,46,255}))
-  if surface~=nil then
-   local tex=self.sdl.SDL_CreateTextureFromSurface(renderer,surface)
-   self.sdl.SDL_DestroySurface(surface)
-   if tex~=nil then
-    local w,h=ffi.new("int[1]"),ffi.new("int[1]")
-    self.ttf.TTF_GetStringSize(font or self.font,line,0,w,h)
-    credits.textures[#credits.textures+1]={texture=tex,x=style=="bullet" and 42 or 28,y=y,w=w[0],h=h[0]}
+
+ local credits={
+  window=win,renderer=renderer,id=tonumber(self.sdl.SDL_GetWindowID(win)),
+  textures={},rules={},scroll=0,content_height=0
+ }
+ local fonts={heading2=nil,heading1=nil}
+ fonts.heading2=self.ttf.TTF_OpenFont(self.font_path,22)
+ fonts.heading1=self.ttf.TTF_OpenFont(self.font_path,27)
+ if fonts.heading1 then credits.extra_fonts=credits.extra_fonts or {}; credits.extra_fonts[#credits.extra_fonts+1]=fonts.heading1 end
+ if fonts.heading2 then credits.extra_fonts=credits.extra_fonts or {}; credits.extra_fonts[#credits.extra_fonts+1]=fonts.heading2 end
+
+ local function add_fragment(value,x,y,font,style,color)
+  if value=="" then return 0,0 end
+  font=font or self.font
+  self.ttf.TTF_SetFontStyle(font,style or 0)
+  local w,h=ffi.new("int[1]"),ffi.new("int[1]")
+  if not self.ttf.TTF_GetStringSize(font,value,0,w,h) then
+   self.ttf.TTF_SetFontStyle(font,0)
+   return 0,0
+  end
+  local tint=color or {35,39,46}
+  local surface=self.ttf.TTF_RenderText_Blended(font,value,0,ffi.new("SDL_Color",{tint[1],tint[2],tint[3],255}))
+  self.ttf.TTF_SetFontStyle(font,0)
+  if surface==nil then return 0,0 end
+  local texture=self.sdl.SDL_CreateTextureFromSurface(renderer,surface)
+  self.sdl.SDL_DestroySurface(surface)
+  if texture==nil then return 0,0 end
+  credits.textures[#credits.textures+1]={texture=texture,x=x,y=y,w=w[0],h=h[0]}
+  return w[0],h[0]
+ end
+
+ local function inline_runs(line)
+  local runs={}
+  local buffer={}
+  local bold,italic,code=false,false,false
+  local function flush()
+   if #buffer>0 then
+    runs[#runs+1]={text=table.concat(buffer),style=(bold and 1 or 0)+(italic and 2 or 0),code=code}
+    buffer={}
    end
   end
+  local i=1
+  while i<=#line do
+   local pair=line:sub(i,i+1)
+   local ch=line:sub(i,i)
+   if pair=="**" or pair=="__" then
+    flush(); bold=not bold; i=i+2
+   elseif ch=="*" or ch=="_" then
+    flush(); italic=not italic; i=i+1
+   elseif ch=="`" then
+    flush(); code=not code; i=i+1
+   elseif ch=="[" then
+    local label,url,last=line:match("%[([^%]]+)%]%(([^%)]+)%)()",i)
+    if label and last then
+     buffer[#buffer+1]=label
+     i=last
+    else
+     buffer[#buffer+1]=ch; i=i+1
+    end
+   else
+    buffer[#buffer+1]=ch; i=i+1
+   end
+  end
+  flush()
+  return runs
  end
- local function clean_inline(s)
-  s=s:gsub("%*%*(.-)%*%*","%1"):gsub("%*(.-)%*","%1"):gsub("_(.-)_","%1"):gsub("`(.-)`","%1")
-  return s:gsub("%[(.-)%]%((.-)%)","%1")
- end
+
  local y=22
+ local max_x=732
  for raw in (content.."\n"):gmatch("(.-)\n") do
   local line=raw:gsub("^%s+",""):gsub("%s+$","")
-  if line=="" then y=y+10
+  if line=="" then
+   y=y+12
   elseif line:match("^%-%-%-%s*$") or line:match("^%*%*%*%s*$") then
-   self.sdl.SDL_SetRenderDrawColor(renderer,218,222,228,255)
-   self.sdl.SDL_RenderLine(renderer,28,y+7,732,y+7); y=y+18
+   credits.rules[#credits.rules+1]={y=y+5}
+   y=y+18
   else
-   local heading=line:match("^(#+)%s+(.+)$")
-   local style="normal"
-   if heading then
-    line=heading:match("(.+)$"); style="bold"; y=y+5
+   local heading_marks,heading_text=line:match("^(#+)%s+(.+)$")
+   local font=self.font
+   local base_style=0
+   local line_height=24
+   local indent=28
+   if heading_marks then
+    line=heading_text
+    base_style=1
+    if #heading_marks==1 and fonts.heading1 then font=fonts.heading1; line_height=36
+    elseif #heading_marks<=2 and fonts.heading2 then font=fonts.heading2; line_height=31
+    else line_height=27 end
+    y=y+5
    elseif line:match("^[-*+]%s+") then
-    line="•  "..line:gsub("^[-*+]%s+",""); style="bullet"
-   elseif line:match("^>%s*") then line=line:gsub("^>%s*","│  "); style="normal" end
-   line=clean_inline(line)
-   while #line>88 do
-    local cut=line:sub(1,88):match(".*() ")
-    if not cut or cut<30 then cut=88 end
-    add_line(line:sub(1,cut-1),y,style); y=y+23; line=line:sub(cut+1)
+    line="•  "..line:gsub("^[-*+]%s+","")
+    indent=42
+   else
+    local number,rest=line:match("^(%d+%.?)%s+(.+)$")
+    if number then line=number.."  "..rest; indent=42
+    elseif line:match("^>%s*") then line="│  "..line:gsub("^>%s*",""); indent=42 end
    end
-   if line~="" then add_line(line,y,style); y=y+23 end
-   if heading then y=y+3 end
+
+   local x=indent
+   local runs=inline_runs(line)
+   for _,run in ipairs(runs) do
+    local style=run.style
+    if heading_marks and style%2==0 then style=style+base_style end
+    for token in run.text:gmatch("%S+%s*") do
+     self.ttf.TTF_SetFontStyle(font,style)
+     local tw,th=ffi.new("int[1]"),ffi.new("int[1]")
+     self.ttf.TTF_GetStringSize(font,token,0,tw,th)
+     if x+tw[0]>max_x and x>indent then
+      x=indent; y=y+line_height
+     end
+     if x+tw[0]>max_x and #token>1 then
+      local piece=""
+      for ci=1,#token do
+       local candidate=piece..token:sub(ci,ci)
+       local cw,chh=ffi.new("int[1]"),ffi.new("int[1]")
+       self.ttf.TTF_GetStringSize(font,candidate,0,cw,chh)
+       if x+cw[0]>max_x and piece~="" then
+        local pw,ph=add_fragment(piece,x,y,font,style)
+        x=x+pw; piece=token:sub(ci,ci); x=indent; y=y+line_height
+       else piece=candidate end
+      end
+      if piece~="" then local pw=add_fragment(piece,x,y,font,style); x=x+pw end
+     else
+      local pw=add_fragment(token,x,y,font,style)
+      x=x+pw
+     end
+    end
+    self.ttf.TTF_SetFontStyle(font,0)
+   end
+   y=y+line_height
+   if heading_marks then y=y+3 end
   end
  end
  credits.content_height=y+16
- if bold_font~=nil then credits.bold_font=bold_font end
+
+ -- PNG support is provided by the matching 32-bit SDL3_image runtime.
  local image_ok,image=pcall(ffi.load,"SDL3_image")
  if image_ok then
-  pcall(function()
+  local loaded=pcall(function()
    ffi.cdef[[SDL_Texture *IMG_LoadTexture(SDL_Renderer*,const char*);]]
    credits.banner=image.IMG_LoadTexture(renderer,"assets/banner.png")
   end)
-  credits.image=image
+  if loaded then credits.image=image end
  end
  self.credits=credits
  self:draw_credits()
@@ -336,9 +426,16 @@ function M:draw_credits()
  local c=self.credits
  if not c then return end
  self.sdl.SDL_SetRenderDrawColor(c.renderer,250,251,253,255); self.sdl.SDL_RenderClear(c.renderer)
+ for _,rule in ipairs(c.rules or {}) do
+  local yy=rule.y-c.scroll
+  if yy>=12 and yy<=574 then
+   self.sdl.SDL_SetRenderDrawColor(c.renderer,218,222,228,255)
+   self.sdl.SDL_RenderLine(c.renderer,28,yy,732,yy)
+  end
+ end
  for _,line in ipairs(c.textures) do
   local yy=line.y-c.scroll
-  if yy+line.h>=12 and yy<=574 then
+  if yy+line.h>=12 and yy+line.h<=570 then
    self.sdl.SDL_RenderTexture(c.renderer,line.texture,nil,ffi.new("SDL_FRect",{line.x,yy,line.w,line.h}))
   end
  end
@@ -370,7 +467,7 @@ function M:close_credits()
  if not c then return end
  if c.banner~=nil then self.sdl.SDL_DestroyTexture(c.banner) end
  for _,line in ipairs(c.textures) do self.sdl.SDL_DestroyTexture(line.texture) end
- if c.bold_font~=nil then self.ttf.TTF_CloseFont(c.bold_font) end
+ for _,font in ipairs(c.extra_fonts or {}) do self.ttf.TTF_CloseFont(font) end
  self.sdl.SDL_DestroyRenderer(c.renderer); self.sdl.SDL_DestroyWindow(c.window); self.credits=nil
 end
 function M:choose_folder(_default_path,callback)
