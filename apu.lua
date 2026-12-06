@@ -260,12 +260,13 @@ end
 
 function APU:clock_dmc(target)
   repeat
-    if self.dmc.clock_dac then
-      self:update(self.dmc_clock)
+    -- Advance the mixer to the exact DMC timer edge before changing the DAC.
+    self:update(self.dmc_clock)
+    if self.dmc:clock_dac() then
       self.dmc:update()
     end
     self.dmc_clock = self.dmc_clock + self.dmc.freq
-    self.dmc:clock_dma() -- TODO: IS THIS RIGHT?
+    self.dmc:clock_dma()
   until not (self.dmc_clock <= target)
 end
 
@@ -335,11 +336,11 @@ function APU:peek_4015(_addr)
   end
   return bor(
     self.cpu:clear_irq(CPU.IRQ_FRAME),
-    (self.pulse_0.status and 0x01 or 0),
-    (self.pulse_1.status and 0x02 or 0),
-    (self.triangle.status and 0x04 or 0),
-    (self.noise.status and 0x08 or 0),
-    (self.dmc.status and 0x10 or 0)
+    (self.pulse_0:status() and 0x01 or 0),
+    (self.pulse_1:status() and 0x02 or 0),
+    (self.triangle:status() and 0x04 or 0),
+    (self.noise:status() and 0x08 or 0),
+    (self.dmc:status() and 0x10 or 0)
   )
 end
 
@@ -419,10 +420,10 @@ function LengthCounter:enable(enabled)
   return self.enabled
 end
 
-function LengthCounter:write(data, frame_counter_delta)
-  if frame_counter_delta or self.count == 0 then
-    self.count = self.enabled and LengthCounter.LUT[data + 1] or 0
-  end
+function LengthCounter:write(data, _frame_counter_delta)
+  -- Every high-period register write reloads the length counter when the
+  -- channel is enabled, even if a previous nonzero count is still running.
+  self.count = self.enabled and LengthCounter.LUT[band(data, 0x1f) + 1] or 0
 end
 
 function LengthCounter:clock()

@@ -17,6 +17,55 @@ local function near(actual, expected, epsilon, label)
         string.format("%s: expected %.12f, got %.12f", label, expected, actual))
 end
 
+-- The complete hardware length table is indexed by bits 7-3 of the
+-- channel's high-period register, and every enabled write reloads the count.
+local expected_lengths = {
+    10, 254, 20, 2, 40, 4, 80, 6,
+    160, 8, 60, 10, 14, 12, 26, 14,
+    12, 16, 24, 18, 48, 20, 96, 22,
+    192, 24, 72, 26, 32, 28, 64, 30
+}
+local length = LengthCounter:new()
+length:enable(true)
+for i = 0, 31 do
+    length:write(i)
+    eq(length.count, expected_lengths[i + 1], "length table entry " .. i)
+end
+length:write(1)
+length:write(0)
+eq(length.count, 10, "length counter reloads while already nonzero")
+length:enable(false)
+length:write(1)
+eq(length.count, 0, "disabled length counter ignores reload")
+
+-- DMC output timer edges must actually clock the delta-modulation shifter.
+local dmc_cpu = { clear_irq = function() end }
+local dmc_apu = {
+    update = function() end,
+    dmc_clock = 10,
+    dmc = nil
+}
+local playback_dmc = DMC:new(dmc_cpu, dmc_apu)
+dmc_apu.dmc = playback_dmc
+playback_dmc.freq = 10
+playback_dmc.out_active = true
+playback_dmc.out_dac = 64
+playback_dmc.out_buffer = 1
+playback_dmc.out_shifter = 7
+dmc_apu.clock_dmc = APU.clock_dmc
+-- Supply the minimal APU state required by clock_dmc/update.
+dmc_apu.fixed_clock = 1
+dmc_apu.buffer = {}
+dmc_apu.settings_rate = 44100
+dmc_apu.rate_counter = 0
+dmc_apu.rate_clock = 1
+dmc_apu.frame_counter = 100000
+dmc_apu.mixer = { sample = function() return 0 end }
+dmc_apu.clock_dmc(dmc_apu, 10)
+eq(playback_dmc.out_dac, 66, "DMC playback clocks the DAC on a timer edge")
+eq(playback_dmc.cur_sample, 66 * APU.CHANNEL_OUTPUT_MUL,
+    "DMC mixer level follows the updated DAC")
+
 -- DMC DAC stepping must not leak a temporary into the global namespace.
 local dmc = DMC:new({}, {})
 dmc.out_active = true
@@ -66,6 +115,16 @@ local fake_cpu = {
 }
 local apu = APU:new({}, fake_cpu)
 apu.update = function() end
+
+-- $4015 reports live channel length counters and DMC bytes remaining; it
+-- must call the status methods rather than treating method references as true.
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0, "$4015 starts with all channels inactive")
+apu.pulse_0.length_counter.count = 10
+apu.dmc.dma_length_counter = 1
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0x11, "$4015 reports pulse 1 and DMC active")
+apu:poke_4015(0x4015, 0)
+eq(bit.band(apu:peek_4015(0x4015), 0x1f), 0, "$4015 channel disable clears status")
+
 apu.frame_irq_clock = 0
 apu.frame_irq_repeat = 0
 apu:poke_4017(0x4017, 0)

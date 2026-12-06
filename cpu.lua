@@ -129,8 +129,10 @@ function CPU:current_clock()
     return self.clk
 end
 
-function CPU:peek_nop(addr)
-    return rshift(addr, 8)
+function CPU:peek_nop(_addr)
+    -- Unmapped CPU space is open bus: it returns the last value driven by
+    -- the CPU or a device rather than deriving a value from the address.
+    return self.data
 end
 
 function CPU:peek_jam_1(addr)
@@ -157,16 +159,29 @@ function CPU:fetch(addr)
     if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    return self._fetch[addr](addr)
+    -- Unmapped/open-bus reads retain the last value on the 2A03 data bus.
+    -- Every real read updates the internal bus latch, including opcode,
+    -- operand, dummy and DMA reads.
+    self.bus_addr = addr
+    self.bus_rw = "read"
+    local value = self._fetch[addr](addr)
+    if value ~= nil then
+        self.data = band(value, 0xff)
+    end
+    return self.data
 end
 
 function CPU:store(addr, value)
     if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    -- The 2A03 exposes an 8-bit data bus. Keep mapper/device callbacks
-    -- from receiving values wider than one byte, even for external callers.
-    return self._store[addr](addr, band(value, 0xff))
+    -- The CPU's write cycle drives all eight data-bus bits.
+    value = band(value, 0xff)
+    self.data = value
+    self.bus_addr = addr
+    self.bus_rw = "write"
+    -- Keep mapper/device callbacks from receiving values wider than a byte.
+    return self._store[addr](addr, value)
 end
 
 -- Read 16 bits (word) from addr
@@ -207,6 +222,8 @@ function CPU:reset()
     self.jammed = false
     self.data = 0
     self.addr = 0
+    self.bus_addr = nil
+    self.bus_rw = nil
     self.opcode = nil
 
     self._a = 0
@@ -420,13 +437,26 @@ end
 
 ------ branch helper ------
 function CPU:branch_true()
-    local tmp = self._pc + 1
-    local rel = self:fetch(self._pc)
-    self._pc = band(tmp + (rel < 128 and rel or bor(rel, 0xff00)), 0xffff)
-    self.clk = self.clk + (nthBitIsSetInt(tmp, 8) == nthBitIsSetInt(self._pc, 8) and CLK[3] or CLK[4])
+    local offset = self:fetch(self._pc)
+    local base = band(self._pc + 1, 0xffff)
+    local target = band(base + (offset < 0x80 and offset or bor(offset, 0xff00)), 0xffff)
+
+    -- A taken branch always performs a dummy read from the sequential PC.
+    self:fetch(base)
+    local page_crossed = band(base, 0xff00) ~= band(target, 0xff00)
+    if page_crossed then
+        -- On a page crossing, the extra read uses the old high byte and the
+        -- target low byte before the corrected address is placed on the bus.
+        self:fetch(bor(band(base, 0xff00), band(target, 0x00ff)))
+    end
+
+    self._pc = target
+    self.clk = self.clk + (page_crossed and CLK[4] or CLK[3])
 end
 
 function CPU:branch_false()
+    -- Even an untaken branch reads its signed displacement byte.
+    self:fetch(self._pc)
     self._pc = band(self._pc + 1, 0xffff)
     self.clk = self.clk + CLK[2]
 end
@@ -460,13 +490,13 @@ function CPU:store_mem()
 end
 
 function CPU:store_zpg()
-    self.ram[self.addr] = self.data
+    self:store(self.addr, self.data)
 end
 
 ------ stack management ------
 function CPU:push8(data)
     local sp = self._sp
-    self.ram[0x0100 + sp] = band(data, 0xff)
+    self:store(0x0100 + sp, data)
     self._sp = band(sp - 1, 0xff)
 end
 
@@ -478,7 +508,7 @@ end
 
 function CPU:pull8()
     self._sp = band(self._sp + 1, 0xff)
-    return self.ram[0x0100 + self._sp]
+    return self:fetch(0x0100 + self._sp)
 end
 
 function CPU:pull16()
@@ -503,7 +533,7 @@ function CPU:zpg(read, write)
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[3]
 
-    self.data = read and self.ram[self.addr] or self.data
+    self.data = read and self:fetch(self.addr) or self.data
     self.clk = self.clk + ((read and write) and CLK[2] or 0)
     --[[
         if read then
@@ -526,7 +556,7 @@ function CPU:zpg_reg(indexed, read, write)
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[4]
 
-    self.data = read and self.ram[self.addr] or self.data
+    self.data = read and self:fetch(self.addr) or self.data
     self.clk = self.clk + ((read and write) and CLK[2] or 0)
     --[[
     if read then
@@ -588,7 +618,7 @@ function CPU:ind_x(read, write)
     local addr = self:fetch(self._pc) + self._x
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[5]
-    self.addr = bor(self.ram[band(addr, 0xff)], lshift(self.ram[band(addr + 1, 0xff)], 8))
+    self.addr = bor(self:fetch(band(addr, 0xff)), lshift(self:fetch(band(addr + 1, 0xff)), 8))
     return self:read_write(read, write)
 end
 
@@ -597,15 +627,15 @@ function CPU:ind_y(read, write)
     local addr = self:fetch(self._pc)
     self._pc = self._pc + 1
     local ram = self.ram
-    local indexed = ram[addr] + self._y
+    local indexed = self:fetch(addr) + self._y
     self.clk = self.clk + CLK[4]
     if write then
         self.clk = self.clk + CLK[1]
-        self.addr = lshift(ram[band(addr + 1, 0xff)], 8) + indexed
+        self.addr = lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed
         addr = self.addr - band(indexed, 0x100) -- for inlining fetch
         self:fetch(addr)
     else
-        self.addr = band(lshift(ram[band(addr + 1, 0xff)], 8) + indexed, 0xffff)
+        self.addr = band(lshift(self:fetch(band(addr + 1, 0xff)), 8) + indexed, 0xffff)
         if band(indexed, 0x100) ~= 0 then
             addr = band(self.addr - 0x100, 0xffff) -- for inlining fetch
             self:fetch(addr)
@@ -710,22 +740,34 @@ function CPU:_jmp_i()
 end
 
 function CPU:_jsr()
-    local data = self._pc + 1
-    self:push16(data)
-    self._pc = self:peek16(self._pc)
+    -- 6502 JSR is not a normal absolute-address fetch: the low target byte
+    -- is fetched first, then the stack is dummy-read, the return address is
+    -- pushed high/low, and only then is the high target byte fetched.
+    local low = self:fetch(self._pc)
+    self._pc = band(self._pc + 1, 0xffff)
+    self:fetch(0x0100 + self._sp) -- internal stack-page dummy read
+    self:push16(self._pc) -- address of the high operand, as required by RTS
+    local high = self:fetch(self._pc)
+    self._pc = band(low + lshift(high, 8), 0xffff)
     self.clk = self.clk + CLK[6]
 end
 
 function CPU:_rts()
-    local x = self:pull16()
-    self._pc = band(x + 1, 0xffff)
+    self:fetch(0x0100 + self._sp)
+    local low = self:pull8()
+    local high = self:pull8()
+    local return_addr = low + lshift(high, 8)
+    self:fetch(return_addr)
+    self._pc = band(return_addr + 1, 0xffff)
     self.clk = self.clk + CLK[6]
 end
 
 function CPU:_rti()
-    self.clk = self.clk + CLK[6]
+    self:fetch(0x0100 + self._sp)
     local packed = self:pull8()
-    self._pc = self:pull16()
+    local low = self:pull8()
+    local high = self:pull8()
+    self._pc = low + lshift(high, 8)
     self:flags_unpack(packed)
     if self.irq_flags == 0 or self._p_i ~= 0 then
         self.clk_irq = FOREVER_CLOCK
@@ -733,6 +775,7 @@ function CPU:_rti()
         self.clk_target = 0
         self.clk_irq = 0
     end
+    self.clk = self.clk + CLK[6]
 end
 
 function CPU:_bne()
@@ -950,12 +993,14 @@ function CPU:_php()
 end
 
 function CPU:_pla()
+    self:fetch(0x0100 + self._sp)
     self.clk = self.clk + CLK[4]
     self._a = self:pull8()
     self._p_nz = self._a
 end
 
 function CPU:_plp()
+    self:fetch(0x0100 + self._sp)
     self.clk = self.clk + CLK[4]
     local i = self._p_i
     self:flags_unpack(self:pull8())
@@ -1103,7 +1148,9 @@ end
 
 -- interrupts
 function CPU:_brk()
-    local data = self._pc + 1
+    self:fetch(self._pc)
+    self._pc = band(self._pc + 1, 0xffff)
+    local data = self._pc
     self:push16(data)
     data = bor(self:flags_pack(), 0x10)
     self:push8(data)
@@ -1229,6 +1276,20 @@ end
 
 function CPU:_dbgPrintState() end
 
+-- Implied and accumulator instructions perform a real read from the next PC
+-- address during cycle two. This makes memory-mapped side effects and the
+-- internal CPU data bus observe the dummy read.
+CPU.IMPLIED_DUMMY_READ = {}
+for _, opcode in ipairs({
+    0x0a, 0x1a, 0x2a, 0x3a, 0x4a, 0x5a, 0x6a, 0x7a,
+    0x8a, 0x9a, 0xaa, 0xa8, 0xba, 0x98,
+    0xca, 0x88, 0xe8, 0xc8,
+    0x18, 0x38, 0x58, 0x78, 0xb8, 0xd8, 0xf8,
+    0x48, 0x08, 0x68, 0x28, 0x60, 0x40, 0xea, 0xfa, 0xda,
+    0x02, 0x12, 0x22, 0x32, 0x42, 0x52,
+    0x62, 0x72, 0x92, 0xb2, 0xd2, 0xf2
+}) do CPU.IMPLIED_DUMMY_READ[opcode] = true end
+
 function CPU:_run_once()
     -- A 2A03 JAM/KIL opcode halts CPU instruction execution until reset.
     -- Advance to the current scheduler boundary so APU/PPU time can continue.
@@ -1239,6 +1300,7 @@ function CPU:_run_once()
     self.opcode = self:fetch(self._pc)
     self._pc = band(self._pc + 1, 0xffff)
 
+    if CPU.IMPLIED_DUMMY_READ[self.opcode] then self:fetch(self._pc) end
     local operationData = DISPATCH[self.opcode]
     -- Dispatch entries contain resolved function references, avoiding a
     -- string-keyed CPU table lookup for every emulated instruction.
@@ -1262,6 +1324,7 @@ function CPU:_run_once_dbg()
     self.opcode = self:fetch(self._pc)
     self.dbgPrintState()
     self._pc = band(self._pc + 1, 0xffff)
+    if CPU.IMPLIED_DUMMY_READ[self.opcode] then self:fetch(self._pc) end
 
     local operationData = DISPATCH[self.opcode]
     local operation = operationData[1]
