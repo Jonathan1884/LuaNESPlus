@@ -116,6 +116,9 @@ function PPU.configure_timing(region)
     -- for hundreds of milliseconds. This remains an approximation: exact
     -- decay varies with chip temperature and individual bus lines.
     PPU.IO_LATCH_DECAY_CLOCKS = CPU.MASTER_CLOCK_HZ * 0.030
+    -- Writes to PPUCTRL, PPUMASK, PPUSCROLL and PPUADDR are ignored
+    -- during the initial power-up interval on retail 2C02/2C07 hardware.
+    PPU.POWERUP_IGNORE_CPU_CYCLES = pal and 33132 or 29658
     PPU.DOTS_PER_CPU_CYCLE = CPU.PPU_DOTS_PER_CPU_CYCLE
     PPU.RP2C02_CC = profile.ppu_divider
     PPU.RP2C02_HACTIVE = PPU.RP2C02_CC * 256
@@ -310,6 +313,8 @@ function PPU:reset(mapping)
     self.io_latch = 0
     self.io_latch_clocks = {}
     self.io_buffer = 0xe8 -- garbage
+    self.powerup_ignore_until =
+        self:io_bus_time() + PPU.POWERUP_IGNORE_CPU_CYCLES * CPU.CLK[1]
 
     self.regs_oam = 0
 
@@ -708,6 +713,11 @@ function PPU:drive_io_latch(data, mask)
     return self.io_latch
 end
 
+function PPU:is_powerup_write_ignored()
+    return self.powerup_ignore_until ~= nil and
+        self:io_bus_time() < self.powerup_ignore_until
+end
+
 function PPU:io_latch_mask(data)
     if self:isactive() then
         return 0xff
@@ -724,6 +734,8 @@ end
 -- PPUCTRL
 function PPU:poke_2000(_addr, data)
     self:update(RP2C02_CC)
+    self:drive_io_latch(data)
+    if self:is_powerup_write_ignored() then return end
     local need_nmi_old = self.need_nmi
 
     self.scroll_latch = bor(band(self.scroll_latch, 0x73ff), lshift(band(data, 0x03), 10))
@@ -733,7 +745,6 @@ function PPU:poke_2000(_addr, data)
     self.sp_height = nthBitIsSetInt(data, 5) == 1 and 16 or 8
     self.need_nmi = nthBitIsSetInt(data, 7) == 1
 
-    self:drive_io_latch(data)
     self.pattern_end = (self.sp_base ~= 0 or self.sp_height == 16) and 0x1ff0 or 0x0ff0
     self.bg_pattern_base_15 = lshift(nthBitIsSetInt(self.bg_pattern_base, 12), 15)
 
@@ -748,6 +759,8 @@ end
 -- PPUMASK
 function PPU:poke_2001(_addr, data)
     self:update(RP2C02_CC)
+    self:drive_io_latch(data)
+    if self:is_powerup_write_ignored() then return end
     local bg_show_old, bg_show_edge_old = self.bg_show, self.bg_show_edge
     local sp_show_old, sp_show_edge_old = self.sp_show, self.sp_show_edge
     local any_show_old = self.any_show
@@ -760,8 +773,6 @@ function PPU:poke_2001(_addr, data)
     self.any_show = self.bg_show or self.sp_show
     self.coloring = nthBitIsSetInt(data, 0) == 1 and 0x30 or 0x3f -- 0x30: monochrome
     self.emphasis = lshift(band(data, 0xe0), 1)
-
-    self:drive_io_latch(data)
 
     if
         bg_show_old ~= self.bg_show or bg_show_edge_old ~= self.bg_show_edge or sp_show_old ~= self.sp_show or
@@ -840,6 +851,7 @@ end
 function PPU:poke_2005(_addr, data)
     self:update(RP2C02_CC)
     self:drive_io_latch(data)
+    if self:is_powerup_write_ignored() then return end
     self.scroll_toggle = not self.scroll_toggle
     if self.scroll_toggle then
         self.scroll_latch = bor(band(self.scroll_latch, 0x7fe0), rshift(data, 3))
@@ -855,6 +867,7 @@ end
 function PPU:poke_2006(_addr, data)
     self:update(RP2C02_CC)
     self:drive_io_latch(data)
+    if self:is_powerup_write_ignored() then return end
     self.scroll_toggle = not self.scroll_toggle
     if self.scroll_toggle then
         self.scroll_latch = bor(band(self.scroll_latch, 0x00ff), lshift(band(data, 0x3f), 8))
