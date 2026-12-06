@@ -68,15 +68,15 @@ local function wide_filter(value)
  return out
 end
 
-function M.choose(initial_directory)
+function M.choose(initial_directory,title_text,filter_label,filter_patterns,default_ext)
  local filename = ffi.new("LNP_WCHAR[32768]")
  local filter = wide_filter(
-  "NES cartridge images\0*.nes;*.fds;*.nez;*.unf;*.unif\0" ..
+  (filter_label or "NES cartridge images").."\0"..(filter_patterns or "*.nes;*.fds;*.nez;*.unf;*.unif").."\0" ..
   "All files\0*.*\0\0"
  )
- local title = to_wide("Open Nintendo Entertainment System ROM")
+ local title = to_wide(title_text or "Open Nintendo Entertainment System ROM")
  local initial = to_wide(initial_directory)
- local default_extension = to_wide("nes")
+ local default_extension = to_wide(default_ext or "nes")
  local info = ffi.new("LNP_OPENFILENAMEW")
  info.lStructSize = ffi.sizeof(info)
  info.hwndOwner = user32.GetForegroundWindow()

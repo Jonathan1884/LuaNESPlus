@@ -107,6 +107,8 @@ function PPU.configure_timing(region)
         error("Unsupported PPU timing region: " .. tostring(region), 2)
     end
     local pal = region == "PAL"
+    local dendy = region == "Dendy"
+    local long_video_frame = pal or dendy
     PPU.TIMING_REGION = region
     PPU.MASTER_CLOCK_HZ = CPU.MASTER_CLOCK_HZ
     PPU.PPU_CLOCK_HZ = CPU.PPU_CLOCK_HZ
@@ -125,7 +127,7 @@ function PPU.configure_timing(region)
     PPU.RP2C02_HBLANK = PPU.RP2C02_CC * 85
     PPU.RP2C02_HSYNC = PPU.RP2C02_HACTIVE + PPU.RP2C02_HBLANK
     PPU.RP2C02_VACTIVE = 240
-    PPU.RP2C02_VSLEEP = 1
+    PPU.RP2C02_VSLEEP = dendy and 51 or 1
     PPU.RP2C02_VINT = pal and 70 or 20
     PPU.RP2C02_VDUMMY = 1
     PPU.RP2C02_VBLANK = PPU.RP2C02_VSLEEP + PPU.RP2C02_VINT + PPU.RP2C02_VDUMMY
@@ -133,15 +135,15 @@ function PPU.configure_timing(region)
     PPU.RP2C02_HVSYNCBOOT = PPU.RP2C02_VACTIVE * PPU.RP2C02_HSYNC + PPU.RP2C02_CC * 312
     PPU.RP2C02_HVINT = PPU.RP2C02_VINT * PPU.RP2C02_HSYNC
     PPU.RP2C02_HVSYNC_0 = PPU.RP2C02_VSYNC * PPU.RP2C02_HSYNC
-    PPU.RP2C02_HVSYNC_1 = pal and PPU.RP2C02_HVSYNC_0
+    PPU.RP2C02_HVSYNC_1 = long_video_frame and PPU.RP2C02_HVSYNC_0
         or (PPU.RP2C02_HVSYNC_0 - PPU.RP2C02_CC)
 
     -- Frame rate follows the crystal and real PPU dot count, not a rounded
     -- nominal 60/50 Hz target. NTSC rendering skips one dot on alternate frames.
     PPU.FRAME_DOTS = PPU.RP2C02_VSYNC * 341
-    PPU.FRAME_DOTS_AVERAGE = PPU.FRAME_DOTS - (pal and 0 or 0.5)
+    PPU.FRAME_DOTS_AVERAGE = PPU.FRAME_DOTS - (long_video_frame and 0 or 0.5)
     PPU.FRAME_MASTER_CLOCKS =
-        PPU.RP2C02_HVSYNC_0 - (pal and 0 or PPU.RP2C02_CC / 2)
+        PPU.RP2C02_HVSYNC_0 - (long_video_frame and 0 or PPU.RP2C02_CC / 2)
     PPU.FRAME_RATE_HZ = PPU.PPU_CLOCK_HZ / PPU.FRAME_DOTS_AVERAGE
     PPU.FRAME_RATE_HZ_NO_SHORT_FRAME =
         PPU.MASTER_CLOCK_HZ / PPU.RP2C02_HVSYNC_0

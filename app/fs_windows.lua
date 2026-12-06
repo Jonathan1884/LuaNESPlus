@@ -57,6 +57,18 @@ function M.read_file(path)
  while true do if k.ReadFile(h,buf,65536,n,nil)==0 then k.CloseHandle(h); return nil,"ReadFile failed" end; if n[0]==0 then break end; chunks[#chunks+1]=ffi.string(buf,n[0]) end
  k.CloseHandle(h); return table.concat(chunks)
 end
+function M.copy_file(source,target)
+ local src,dst=wide(source),wide(target)
+ if not src or not dst then return nil,"Could not convert custom banner path to UTF-16" end
+ if k.CopyFileW(src,dst,0)==0 then return nil,"CopyFileW failed (Win32 "..tonumber(k.GetLastError())..")" end
+ return true
+end
+function M.delete_file(path)
+ local p=wide(path)
+ if not p then return nil,"Could not convert banner path to UTF-16" end
+ if k.DeleteFileW(p)==0 then return nil,"DeleteFileW failed (Win32 "..tonumber(k.GetLastError())..")" end
+ return true
+end
 function M.is_directory(path)
  local p=wide(path)
  if p==nil then return false end

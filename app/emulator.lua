@@ -2,6 +2,7 @@
 -- One call to step() advances one emulated frame and presents the PPU output.
 local ffi=require("ffi")
 local M={}
+local InputExpression=require("app.input_expression")
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
@@ -76,7 +77,7 @@ function M.audio_to_f32(samples,state,volume)
  if state then state.previous_input=previous_input; state.previous_output=previous_output end
  return ffi.string(out,#samples*ffi.sizeof("float"))
 end
-function M.new(path,platform,prefs)
+function M.new(path,platform,prefs,region_override)
  if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
  prefs=prefs or {}
  configure_execution_engine(prefs)
@@ -89,13 +90,13 @@ function M.new(path,platform,prefs)
   up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
  }
  local audio_rate=tonumber(prefs.audio_rate) or 44100
- local nes=NES:new({file=path,loglevel=0,audio_rate=audio_rate})
+ local nes=NES:new({file=path,loglevel=0,audio_rate=audio_rate,region=region_override})
  nes:reset()
  local audio_state={previous_input=0,previous_output=0}
  local audio_ok,audio_error=true,nil
  if platform.open_audio_stream then audio_ok,audio_error=platform:open_audio_stream(audio_rate) end
  return setmetatable({
-  nes=nes,platform=platform,prefs=prefs or {},keys={},closed=false,
+  nes=nes,platform=platform,prefs=prefs or {},keys={},mouse={},closed=false,
   frames=0,game_path=path,audio_state=audio_state,audio_enabled=audio_ok==true,
   audio_error=audio_error
  },{__index=M})
@@ -103,19 +104,39 @@ end
 function M:set_key(name,down)
  if type(name)=="string" then self.keys[name]=not not down end
 end
+function M:set_mouse(name,down)
+ if type(name)=="string" then self.mouse[name]=not not down end
+end
 function M:update_input(gamepad)
  local pad=self.nes.pads
+ local values={}
+ for name,down in pairs(self.keys) do
+  local value=down and 1 or 0
+  values[name]=value
+  values["Key:"..name]=value
+ end
+ if self.prefs.input_backend=="keyboard_mouse" then
+  for name,down in pairs(self.mouse) do values["Mouse:"..name]=down and 1 or 0 end
+ end
+ if gamepad then
+  for name,pressed in pairs(gamepad.buttons or {}) do
+   values["Gamepad:"..name]=pressed and 1 or 0
+  end
+  for name,axis in pairs(gamepad.axes or {}) do
+   local value=tonumber(axis) or 0
+   values["Axis:"..name.."+"]=math.max(0,value)
+   values["Axis:"..name.."-"]=math.max(0,-value)
+  end
+ end
  for name,button in pairs(BUTTONS) do
   local binding=self.prefs.bindings and self.prefs.bindings[name] or ""
-  local pressed=self.keys[binding] or false
-  if gamepad and gamepad.buttons then
-   if binding:sub(1,8)=="Gamepad:" then
-    pressed=gamepad.buttons[binding:sub(9)] or false
-   elseif self.prefs.input_backend~="keyboard_mouse" then
-    pressed=pressed or gamepad.buttons[GAMEPAD_DEFAULT[name]] or false
-   end
+  local value=InputExpression.evaluate(binding,values)
+  -- Preserve the original default gamepad mapping for untouched/simple keyboard bindings.
+  if gamepad and self.prefs.input_backend~="keyboard_mouse" and binding~="" and
+     not binding:find(":",1,true) and not binding:match("%s") then
+   if gamepad.buttons and gamepad.buttons[GAMEPAD_DEFAULT[name]] then value=1 end
   end
-  if pressed then pad:keydown(1,button) else pad:keyup(1,button) end
+  if value>0.5 then pad:keydown(1,button) else pad:keyup(1,button) end
  end
 end
 function M:step()

@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $runtime = (Resolve-Path $RuntimeDir).Path
 $out = [System.IO.Path]::GetFullPath($OutputDir)
-$required = @("LuaNESPlus.exe", "luajit.exe", "lua51.dll", "SDL3.dll", "SDL3_ttf.dll")
+$required = @("LuaNESPlus.exe", "luajit.exe", "lua51.dll", "SDL3.dll", "SDL3_ttf.dll", "SDL3_image.dll")
 foreach ($name in $required) {
     if (-not (Test-Path (Join-Path $runtime $name))) {
         throw "Missing $name in $runtime. See docs/WINDOWS_X86_BUILD.md."
@@ -18,9 +18,6 @@ if (-not (Test-Path (Join-Path $runtime "jit\vmdef.lua"))) {
 }
 if (-not (Test-Path (Join-Path $repo "assets\CREDITS.MD"))) {
     Write-Warning "Optional credits file missing: assets\CREDITS.MD. The Credits window will show a placeholder."
-}
-if ((Test-Path (Join-Path $repo "assets\banner.png")) -and -not (Test-Path (Join-Path $runtime "SDL3_image.dll"))) {
-    Write-Warning "assets\banner.png exists but SDL3_image.dll is not in vendor\win32; the Credits window will omit the banner."
 }
 $font = Join-Path $repo "assets\fonts\NotoSans-Regular.ttf"
 if (-not (Test-Path $font)) {

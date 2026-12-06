@@ -18,7 +18,7 @@ end
 local performance_frequency=tonumber(platform.sdl.SDL_GetPerformanceFrequency())
 if not performance_frequency or performance_frequency<=0 then
  io.stderr:write("LuaNESPlus: SDL performance counter is unavailable.\n")
- gui:stop_game(false)
+ gui:shutdown()
  platform:shutdown()
  os.exit(1)
 end
@@ -82,5 +82,5 @@ while running do
   platform.sdl.SDL_Delay(16)
  end
 end
-gui:stop_game(false)
+gui:shutdown()
 platform:shutdown()
