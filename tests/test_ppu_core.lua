@@ -76,6 +76,22 @@ local buffered_ppu = make_ppu({
 eq(buffered_ppu:peek_2007(), 0x34, "PPUDATA returns previous buffer")
 eq(buffered_ppu.io_buffer, 0x56, "PPUDATA fetches next nametable byte")
 
+-- Sprite X coordinates are zero-based: an OAM X value of zero must populate
+-- screen pixel zero, not shift the sprite one pixel to the right.
+local sprite_ppu = make_ppu({
+    sp_buffer = { [3] = 0, [4] = 0 },
+    sp_zero_in_line = false,
+    sp_visible = false,
+    sp_enabled = false,
+    sp_map = {},
+    sp_map_buffer = UTILS.map(UTILS.range(0, 264), function()
+        return { false, false, 0 }
+    end)
+})
+sprite_ppu:load_sprite(0x80, 0x00, 0)
+assert(sprite_ppu.sp_map[0] ~= nil, "sprite with OAM X=0 must cover pixel 0")
+eq(sprite_ppu.sp_map[0][2], 0x11, "sprite first pixel palette index")
+
 -- Nametable writes must still work when the mapper has disabled LUT tracking.
 local nametable_ppu = make_ppu({
     update = function() end,
