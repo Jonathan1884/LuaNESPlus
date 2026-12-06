@@ -73,7 +73,7 @@ static BOOL CALLBACK add_device(const DIDEVICEINSTANCEW *instance, VOID *context
     return DIENUM_CONTINUE;
 }
 
-__declspec(dllexport) int __stdcall LNP_DInputInitialize(void *window_handle) {
+int __cdecl LNP_DInputInitialize(void *window_handle) {
     HRESULT hr;
     release_devices();
     if (g_input) {
@@ -90,11 +90,11 @@ __declspec(dllexport) int __stdcall LNP_DInputInitialize(void *window_handle) {
     return SUCCEEDED(hr) ? 1 : 0;
 }
 
-__declspec(dllexport) int __stdcall LNP_DInputGetDeviceCount(void) {
+int __cdecl LNP_DInputGetDeviceCount(void) {
     return g_count;
 }
 
-__declspec(dllexport) const char *__stdcall LNP_DInputGetDeviceName(int index) {
+const char *__cdecl LNP_DInputGetDeviceName(int index) {
     static char utf8[MAX_PATH * 4];
     if (index < 0 || index >= g_count) return "";
     utf8[0] = 0;
@@ -103,7 +103,7 @@ __declspec(dllexport) const char *__stdcall LNP_DInputGetDeviceName(int index) {
     return utf8;
 }
 
-__declspec(dllexport) int __stdcall LNP_DInputGetState(int index, LNP_DINPUT_STATE *out) {
+int __cdecl LNP_DInputGetState(int index, LNP_DINPUT_STATE *out) {
     DIJOYSTATE2 state;
     HRESULT hr;
     if (!out || index < 0 || index >= g_count || !g_devices[index]) return 0;
@@ -133,7 +133,7 @@ __declspec(dllexport) int __stdcall LNP_DInputGetState(int index, LNP_DINPUT_STA
     return 1;
 }
 
-__declspec(dllexport) void __stdcall LNP_DInputShutdown(void) {
+void __cdecl LNP_DInputShutdown(void) {
     release_devices();
     if (g_input) {
         g_input->lpVtbl->Release(g_input);
