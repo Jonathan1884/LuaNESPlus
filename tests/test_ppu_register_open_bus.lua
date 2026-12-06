@@ -34,8 +34,9 @@ ppu.io_latch = 0
 ppu:poke_2xxx(nil, 0xa6)
 eq(ppu:peek_2xxx(), 0xa6, "write-only register write updates PPU open bus")
 
--- The RP2C02 I/O latch is dynamic charge, not permanent storage. Each
--- bit decays independently after roughly 600 ms of master-clock time.
+-- The RP2C02 I/O latch is dynamic charge, not permanent storage. Hardware
+-- measurements put the first observable decay in roughly the 3-30 ms range;
+-- this core uses the conservative 30 ms end of that range.
 local decay_cpu = { clk_total = 0, clk = 0 }
 local decay_ppu = setmetatable({
     cpu = decay_cpu,
@@ -43,10 +44,44 @@ local decay_ppu = setmetatable({
     io_latch_clocks = {}
 }, PPU._mt)
 decay_ppu:drive_io_latch(0xff)
-decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.59
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.029
 eq(decay_ppu:update_io_latch(), 0xff, "PPU bus remains charged before decay threshold")
-decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.61
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.031
 eq(decay_ppu:update_io_latch(), 0x00, "PPU bus bits decay after threshold")
+
+-- Reads from write-only PPU registers still synchronize the PPU by one dot.
+local sync_updates = 0
+local sync_ppu = setmetatable({
+    update = function(_, clocks)
+        eq(clocks, PPU.RP2C02_CC, "write-only read advances one PPU dot")
+        sync_updates = sync_updates + 1
+    end,
+    io_latch = 0x6d,
+    io_latch_clocks = {}
+}, PPU._mt)
+eq(sync_ppu:peek_2xxx(), 0x6d, "write-only register returns current open bus")
+eq(sync_updates, 1, "write-only register read synchronizes PPU")
+
+-- OAMDATA reads during blanking also synchronize before sampling OAM.
+local oam_updates = 0
+local oam_ppu = setmetatable({
+    update = function(_, clocks)
+        eq(clocks, PPU.RP2C02_CC, "OAMDATA read advances one PPU dot")
+        oam_updates = oam_updates + 1
+    end,
+    cpu = {
+        clk_total = 0, clk = 0,
+        current_clock = function() return 0 end,
+        next_frame_clock = function() return 1000000 end
+    },
+    any_show = false,
+    regs_oam = 0,
+    sp_ram = { [1] = 0x93 },
+    io_latch = 0,
+    io_latch_clocks = {}
+}, PPU._mt)
+eq(oam_ppu:peek_2004(), 0x93, "OAMDATA returns addressed OAM byte")
+eq(oam_updates, 1, "OAMDATA read synchronizes PPU")
 
 -- OAM DMA must perform real source-page reads instead of a direct RAM
 -- copy, so mapped I/O pages and the CPU data bus observe all 256 reads.
