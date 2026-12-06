@@ -26,7 +26,7 @@ function Gui.new(platform,settings_path)
   p=platform,path=settings_path,setup=setup,stage=setup.stage,
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
-  games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},
+  games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},mouse_state={},
   slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
  },Gui)
  if self.stage=="complete" then self:scan() end
@@ -526,6 +526,11 @@ function Gui:input_values()
   values[key]=value; values[name]=value
   inputs[#inputs+1]={name=key,value=value}
  end
+ for _,name in ipairs({"Left","Middle","Right"}) do
+  local value=(self.prefs.input_backend=="keyboard_mouse" and self.mouse_state[name]) and 1 or 0
+  values["Mouse:"..name]=value
+  inputs[#inputs+1]={name="Mouse:"..name,value=value}
+ end
  local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
  local gamepad_buttons={"south","east","west","north","back","guide","start","left-stick","right-stick",
   "left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right",
@@ -591,6 +596,12 @@ function Gui:draw()
 end
 function Gui:handle(e)
  if e.type=="quit" then return false end
+ if e.type=="game_mouse_down" or e.type=="game_mouse_up" then
+  local down=e.type=="game_mouse_down"
+  self.mouse_state[e.name]=down
+  if self.core then self.core:set_mouse(e.name,down) end
+  return true
+ end
  if e.type=="input_editor_closed" then
   if self.input_editor_window then self.input_editor_window:close() end
   self.input_editor_window=nil
