@@ -34,4 +34,18 @@ ppu.io_latch = 0
 ppu:poke_2xxx(nil, 0xa6)
 eq(ppu:peek_2xxx(), 0xa6, "write-only register write updates PPU open bus")
 
+-- The RP2C02 I/O latch is dynamic charge, not permanent storage. Each
+-- bit decays independently after roughly 600 ms of master-clock time.
+local decay_cpu = { clk_total = 0, clk = 0 }
+local decay_ppu = setmetatable({
+    cpu = decay_cpu,
+    io_latch = 0,
+    io_latch_clocks = {}
+}, PPU._mt)
+decay_ppu:drive_io_latch(0xff)
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.59
+eq(decay_ppu:update_io_latch(), 0xff, "PPU bus remains charged before decay threshold")
+decay_cpu.clk = CPU.MASTER_CLOCK_HZ * 0.61
+eq(decay_ppu:update_io_latch(), 0x00, "PPU bus bits decay after threshold")
+
 print("PPU register open-bus tests passed")
