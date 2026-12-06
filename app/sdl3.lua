@@ -23,6 +23,7 @@ typedef struct SDL_WindowEvent { Uint32 type; Uint32 reserved; Uint64 timestamp;
 typedef struct SDL_MouseWheelEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; Uint32 windowID; Uint32 which; float x,y; int direction; float mouse_x,mouse_y; } SDL_MouseWheelEvent;
 typedef union SDL_Event { Uint32 type; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseWheelEvent wheel; Uint8 padding[128]; } SDL_Event;
 bool SDL_Init(Uint32 flags); void SDL_Quit(void); const char *SDL_GetError(void);
+Uint64 SDL_GetPerformanceCounter(void); Uint64 SDL_GetPerformanceFrequency(void);
 SDL_AudioStream *SDL_OpenAudioDeviceStream(Uint32, const SDL_AudioSpec*, void*, void*);
 bool SDL_PutAudioStreamData(SDL_AudioStream*, const void*, int);
 bool SDL_ResumeAudioStreamDevice(SDL_AudioStream*);
