@@ -7,7 +7,7 @@ local function tokenize(source)
  while i<=#source do
   local ch=source:sub(i,i)
   if ch:match("%s") then i=i+1
-  elseif ch=="(" or ch==")" then out[#out+1]=ch; i=i+1
+  elseif ch=="(" or ch==")" or ch=="," then out[#out+1]=ch; i=i+1
   else
    local token=source:sub(i):match("^([%w_:%+%-%.]+)")
    if not token then error("Invalid character at position "..i) end
@@ -29,6 +29,20 @@ local function parse(source)
    local node=parse_or()
    if take()~=")" then error("Missing closing parenthesis") end
    return node
+  end
+  if (t=="OR" or t=="AND" or t=="XOR") and tokens[at+1]=="(" then
+   local op=take():lower(); take()
+   local left=parse_or()
+   if take()~="," then error("Expected comma in legacy operator call") end
+   local right=parse_or()
+   if take()~=")" then error("Missing closing parenthesis in legacy operator call") end
+   return {kind=op,left=left,right=right}
+  end
+  if t=="NOT" and tokens[at+1]=="(" then
+   take(); take()
+   local child=parse_or()
+   if take()~=")" then error("Missing closing parenthesis in legacy NOT call") end
+   return {kind="not",child=child}
   end
   if t=="AND" or t=="OR" or t=="XOR" or t==")" then error("Expected an input, got "..t) end
   take()
