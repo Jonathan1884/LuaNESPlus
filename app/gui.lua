@@ -27,7 +27,7 @@ function Gui.new(platform,settings_path)
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
   games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},
-  slider=nil,slider_drag=false,scroll=0,selected=nil,input_editor=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
+  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
@@ -459,42 +459,6 @@ function Gui:update()
   self:stop_game(false)
   self.status="Emulation stopped after an error: "..tostring(err)
  end
-end
-function Gui:draw_input_editor()
- local ed=self.input_editor
- local x,y,w,h=250,190,650,440
- self.p:rounded_rect(x,y,w,h,6,{255,255,255},{190,198,208})
- self.p:rect(x+1,y+1,w-2,38,246,247,249)
- self:label(x+16,y+12,"Input expression: "..ed.binding,C.ink)
- self:label(x+16,y+52,"Operator",C.muted)
- for i,op in ipairs({"OR","AND","XOR","NOT"}) do
-  local xx=x+16+(i-1)*82
-  self:button(xx,y+76,72,30,op,function() ed.operator=op; ed.operator_selected=true end,ed.operator==op)
- end
- self:label(x+16,y+124,"Detected inputs (click to add)",C.muted)
- local state=(self.prefs.input_backend~="keyboard_mouse" and self.p.gamepads) and self.p.gamepads:poll() or nil
- local inputs={}
- if state then
-  for name,pressed in pairs(state.buttons or {}) do inputs[#inputs+1]={name="Gamepad:"..name,value=pressed and "1" or "0"} end
-  for name,value in pairs(state.axes or {}) do inputs[#inputs+1]={name="Axis:"..name,value=string.format("%.3f",value)} end
- end
- table.sort(inputs,function(a,b) return a.name<b.name end)
- local colh=25
- for i,item in ipairs(inputs) do
-  local col=(i-1)%2; local row=math.floor((i-1)/2)
-  local xx=x+16+col*310; local yy=y+154+row*colh
-  if yy<y+h-48 then
-   self:label(xx,yy,item.name,C.ink); self:label(xx+230,yy,item.value,C.muted)
-   self:hit(xx,yy,292,colh,function()
-    local old=self.prefs.bindings[ed.binding] or ""
-    if ed.operator=="NOT" then self.prefs.bindings[ed.binding]="NOT("..item.name..")"
-    elseif old=="" or old==item.name then self.prefs.bindings[ed.binding]=item.name
-    else self.prefs.bindings[ed.binding]=ed.operator.."("..old..","..item.name..")" end
-    self:save(); self.input_editor=nil; self.status="Input expression saved."
-   end)
-  end
- end
- self:button(x+w-112,y+h-40,96,28,"Close",function() self.input_editor=nil end,false,true)
 end
 function Gui:apply_video_backend(backend,names)
  local ok,why=self.p:set_video_backend(backend,{glsl=self.prefs.opengl_glsl})
