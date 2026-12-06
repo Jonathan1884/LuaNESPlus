@@ -125,12 +125,17 @@ function ROM:reset()
 end
 
 function ROM:peek_6000(addr)
-    return self.wrk_readable and self.wrk[addr - 0x6000] or rshift(addr, 8)
+    local offset = addr - 0x6000
+    if self.wrk_readable and self.wrk and offset < self.wrk_size then
+        return self.wrk[offset]
+    end
+    return rshift(addr, 8)
 end
 
 function ROM:poke_6000(addr, data)
-    if self.wrk_writable then
-        self.wrk[addr - 0x6000] = data
+    local offset = addr - 0x6000
+    if self.wrk_writable and self.wrk and offset < self.wrk_size then
+        self.wrk[offset] = data
     end
 end
 
