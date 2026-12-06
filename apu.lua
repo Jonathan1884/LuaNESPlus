@@ -223,6 +223,12 @@ function APU:update_delta()
   return delta
 end
 
+function APU:take_output()
+  local samples = self.output
+  self.output = {}
+  return samples
+end
+
 function APU:vsync()
   self:flush_sound()
   self:update(self.cpu:current_clock())
