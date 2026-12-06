@@ -116,7 +116,7 @@ local function init_gl(self)
  if self.backend~="opengl_21" then
   P("GenVertexArrays","void(*)(int,unsigned int*)"); P("BindVertexArray","void(*)(unsigned int)")
   P("GenBuffers","void(*)(int,unsigned int*)"); P("BindBuffer","void(*)(unsigned int,unsigned int)")
-  P("BufferData","void(*)(unsigned int,ptrdiff_t,const void*,unsigned int)")
+  P("BufferData","void(*)(unsigned int,int,const void*,unsigned int))
   P("EnableVertexAttribArray","void(*)(unsigned int)")
   P("VertexAttribPointer","void(*)(unsigned int,int,unsigned int,unsigned char,int,const void*)")
   P("DrawArrays","void(*)(unsigned int,int,int)")
