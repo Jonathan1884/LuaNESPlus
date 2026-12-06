@@ -106,6 +106,46 @@ local buffered_ppu = make_ppu({
 eq(buffered_ppu:peek_2007(), 0x34, "PPUDATA returns previous buffer")
 eq(buffered_ppu.io_buffer, 0x56, "PPUDATA fetches next nametable byte")
 
+-- OAM Y is the scanline immediately above a sprite's first visible row.
+-- Y=$00 therefore starts on scanline 1, while Y=$FF wraps to scanline 0.
+local y_wrap_sprite = make_ppu({
+    scanline = 0,
+    sp_latch = 0xff,
+    sp_index = 0,
+    sp_height = 8,
+    sp_addr = 0,
+    sp_buffered = 0,
+    sp_buffer = {}
+})
+y_wrap_sprite:evaluate_sprites_odd_phase_1()
+eq(y_wrap_sprite.sp_buffer[1], 0xff, "OAM Y=$FF sprite is evaluated on scanline 0")
+
+local y_zero_sprite = make_ppu({
+    scanline = 0,
+    sp_latch = 0x00,
+    sp_index = 0,
+    sp_height = 8,
+    sp_addr = 0,
+    sp_buffered = 0,
+    sp_buffer = {}
+})
+y_zero_sprite:evaluate_sprites_odd_phase_1()
+eq(y_zero_sprite.sp_buffer[1], nil, "OAM Y=$00 sprite does not start until scanline 1")
+
+local sprite_row_ppu = make_ppu({
+    scanline = 21,
+    sp_height = 8,
+    sp_base = 0x1000,
+    sp_buffer = { [1] = 20, [2] = 3, [3] = 0, [4] = 40 }
+})
+eq(sprite_row_ppu:open_sprite(0), 0x1030, "sprite row zero starts at OAM Y plus one")
+
+sprite_row_ppu.scanline = 28
+eq(sprite_row_ppu:open_sprite(0), 0x1037, "sprite row advances once per scanline")
+
+sprite_row_ppu.sp_buffer[3] = 0x80
+eq(sprite_row_ppu:open_sprite(0), 0x1030, "vertical flip reverses the eight sprite rows")
+
 -- Sprite X coordinates are zero-based: an OAM X value of zero must populate
 -- screen pixel zero, not shift the sprite one pixel to the right.
 local sprite_ppu = make_ppu({
