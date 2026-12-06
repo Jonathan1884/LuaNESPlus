@@ -54,6 +54,10 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
         end
     end
 
+    if self.mapper == 2 and prg_count < 2 then
+        error("UxROM requires at least two 16 KiB PRG banks")
+    end
+
     self.prg_banks = {}
     do
         local prg_bank_size = 0x4000
@@ -408,6 +412,10 @@ function MMC1:init()
     self.prg_bank = 0
     self.chr_bank_0 = 0
     self.chr_bank_1 = 0
+    self.fixed_prg = self.submapper == 5
+    if self.fixed_prg and #self.prg_banks ~= 2 then
+        error("MMC1 submapper 5 requires exactly 32 KiB of PRG-ROM")
+    end
 end
 
 function MMC1:reset()
@@ -512,7 +520,11 @@ function MMC1:update_prg(prg_mode, prg_bank, chr_bank_0)
     local prg_bank_ex = band(bor(band(self.prg_bank, 0x0f), high_bit), #self.prg_banks - 1)
     local lower
     local upper
-    if self.prg_mode == "conseq" then
+    if self.fixed_prg then
+        -- SEROM/SHROM/SH1ROM: PRG A14 is wired directly, bypassing
+        -- MMC1 PRG banking. The two 16 KiB halves are always fixed.
+        lower, upper = 0, 1
+    elseif self.prg_mode == "conseq" then
         lower = band(prg_bank_ex, bnot(1))
         upper = lower + 1
     elseif self.prg_mode == "fix_first" then
