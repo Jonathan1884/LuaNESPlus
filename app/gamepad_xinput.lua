@@ -1,6 +1,7 @@
 -- Native Windows XInput 1.4/1.3/9.1.0 adapter.
 -- Reads the first connected XInput controller and preserves analog trigger/stick values.
 local ffi=require("ffi")
+local bit=require("bit")
 local M={}; M.__index=M
 local declared=false
 local function declare()
