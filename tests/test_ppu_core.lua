@@ -293,4 +293,39 @@ eq(color_ppu.output_color[1], generated_palette[512],
     "PPU color lookup reaches final emphasis palette entry")
 
 
+
+-- With both rendering layers disabled, the PPU outputs the universal
+-- background color unless v points into palette RAM. Palette addresses
+-- must use the full 14-bit v value, including the coarse-X low bits.
+local function make_forced_blank_ppu(coarse_x, upper_v)
+    return make_ppu({
+        hclk = 0,
+        scroll_addr_0_4 = coarse_x,
+        scroll_addr_5_14 = upper_v,
+        output_color = {
+            [1] = "universal",
+            [3] = "palette-entry-2",
+            [5] = "palette-entry-4"
+        },
+        output_pixels = {},
+        output_pixels_size = 0,
+        set_bg_pxs = function() end
+    })
+end
+
+local forced_blank_universal = make_forced_blank_ppu(0, 0x2000)
+forced_blank_universal:render_pixel()
+eq(forced_blank_universal.output_pixels[1], "universal",
+    "forced blank outside palette RAM uses universal background color")
+
+local forced_blank_palette = make_forced_blank_ppu(0x12, 0x3f00)
+forced_blank_palette:render_pixel()
+eq(forced_blank_palette.output_pixels[1], "palette-entry-2",
+    "forced blank uses low five bits of the full palette address")
+
+local forced_blank_mirror = make_forced_blank_ppu(0x10, 0x3f00)
+forced_blank_mirror:render_pixel()
+eq(forced_blank_mirror.output_pixels[1], "universal",
+    "forced blank palette universal entry mirrors $3F00")
+
 print("PPU core regression tests passed")
