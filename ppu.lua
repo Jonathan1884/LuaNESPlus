@@ -1344,7 +1344,24 @@ end
 
 function PPU:render_pixel()
     self:set_bg_pxs(self.hclk % 8 + 1, 0)
-    local px = self.output_color[band(self.scroll_addr_5_14, 0x3f00) == 0x3f00 and self.scroll_addr_0_4 or 0]
+
+    -- During forced blanking, the PPU normally outputs the universal
+    -- background color. If v points into palette RAM, it instead exposes
+    -- the addressed palette color. v is split across the coarse-X and
+    -- remaining scroll-address fields in this implementation.
+    local v = bor(self.scroll_addr_0_4, self.scroll_addr_5_14)
+    local palette_index = 0
+    if band(v, 0x3f00) == 0x3f00 then
+        palette_index = band(v, 0x1f)
+        -- $3F10/$14/$18/$1C mirror $3F00/$04/$08/$0C.
+        if palette_index >= 0x10 and band(palette_index, 0x03) == 0 then
+            palette_index = palette_index - 0x10
+        end
+    end
+
+    -- output_color is a 1-based Lua array indexed by the 0-based
+    -- five-bit palette RAM address.
+    local px = self.output_color[palette_index + 1]
     if px then
         self.output_pixels_size = self.output_pixels_size + 1
         self.output_pixels[self.output_pixels_size] = px
