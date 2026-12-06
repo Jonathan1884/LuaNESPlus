@@ -80,6 +80,9 @@ local cpu, rom = make_cartridge(1, 0, false, function(prg)
 end)
 eq(cpu:fetch(0x8000), 0xa9, "NROM-128 lower PRG window")
 eq(cpu:fetch(0xc000), 0xa9, "NROM-128 mirrors PRG into upper window")
+eq(rom.wrk[0], 0, "PRG-RAM powers up as zeroed writable storage")
+cpu:store(0x8000, 0x00)
+eq(cpu:fetch(0x8000), 0xa9, "NROM PRG-ROM ignores CPU writes")
 
 -- A trainer occupies 512 bytes between the header and PRG data; it must not
 -- shift the program or reset vector into the wrong CPU addresses.
@@ -126,6 +129,17 @@ local bank_cpu, bank_rom = make_cartridge(2, 0, false, function(prg)
 end)
 eq(bank_cpu:fetch(0x8000), 0x11, "NROM-256 lower bank")
 eq(bank_cpu:fetch(0xc000), 0x22, "NROM-256 upper bank")
+
+-- Invalid NROM layouts must fail rather than silently mapping only part
+-- of an oversized cartridge.
+local ok = pcall(function() make_cartridge(3, 0, false) end)
+assert(not ok, "NROM must reject more than two PRG banks")
+ok = pcall(function() make_cartridge(1, 2, false) end)
+assert(not ok, "NROM must reject more than one CHR bank")
+
+local chr_cpu, chr_rom = make_cartridge(1, 1, false)
+eq(chr_rom.chr_ram, false, "CHR-ROM cartridge flag")
+eq(chr_rom.chr_ref[1], 0, "CHR-ROM bank is loaded")
 
 -- CHR-RAM is allocated for cartridges with a zero CHR-ROM bank count.
 eq(#rom.chr_ref, 0x2000, "NROM CHR-RAM allocation")
