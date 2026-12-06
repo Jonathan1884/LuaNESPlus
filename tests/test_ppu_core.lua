@@ -177,6 +177,33 @@ sprite_ppu:load_sprite(0x80, 0x00, 0)
 assert(sprite_ppu.sp_map[0] ~= nil, "sprite with OAM X=0 must cover pixel 0")
 eq(sprite_ppu.sp_map[0][2], 0x11, "sprite first pixel palette index")
 
+-- Sprite 0 cannot hit at the final visible pixel (x=255). The previous
+-- check compared the eight-pixel batch start with 255, which can never
+-- happen, instead of checking the actual pixel coordinate.
+local sprite_zero_edge = make_ppu({
+    output_color = {},
+    output_pixels = {},
+    output_pixels_size = 0,
+    bg_enabled = true,
+    hclk = 248,
+    sp_map = { [255] = { false, true, 0x11 } },
+    index_bg_pxs = function() return 1 end
+})
+sprite_zero_edge:batch_render_eight_pixels_sp()
+eq(sprite_zero_edge.sp_zero_hit, nil, "sprite 0 does not hit at x=255")
+
+local sprite_zero_inside = make_ppu({
+    output_color = {},
+    output_pixels = {},
+    output_pixels_size = 0,
+    bg_enabled = true,
+    hclk = 248,
+    sp_map = { [254] = { false, true, 0x11 } },
+    index_bg_pxs = function() return 1 end
+})
+sprite_zero_inside:batch_render_eight_pixels_sp()
+eq(sprite_zero_inside.sp_zero_hit, true, "sprite 0 can hit at x=254")
+
 -- Nametable writes must still work when the mapper has disabled LUT tracking.
 local nametable_ppu = make_ppu({
     update = function() end,
