@@ -86,6 +86,19 @@ function NES:new(opts)
     -- Fail before constructing the CPU/PPU when the caller supplied an
     -- invalid ROM path or palette. This keeps initialization errors clear.
     local conf = build_config(opts)
+
+    -- The cartridge header determines the hardware clock profile. Configure
+    -- all timing domains before constructing CPU/APU/PPU instances.
+    local detected_region = ROM.detect_region(conf.romfile)
+    local region = opts.region or (detected_region == "Multi-region" and "NTSC" or detected_region)
+    if region ~= "NTSC" and region ~= "PAL" then
+        error("Unsupported NES timing region: " .. tostring(region), 2)
+    end
+    conf.region = region
+    CPU.configure_timing(region)
+    PPU.configure_timing(region)
+    APU.configure_timing(region)
+
     local palette = opts.palette
     if palette == nil then
         palette = PALETTE:defacto_palette()
