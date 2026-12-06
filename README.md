@@ -16,10 +16,11 @@ input, and a separate game-output window. Selecting a raw supported cartridge
 and pressing Play (or double-clicking its library row) now constructs the NES
 core, resets the CPU/PPU/mapper, advances one emulated frame per frontend tick,
 and presents the PPU's 256x240 output through the selected SDL software/OpenGL
-renderer. The current launch path is an initial integration milestone: raw
-NTSC iNES cartridges supported by the core are the target; archive members,
-PAL/Dendy timing, audio output and full compatibility validation remain future
-work. Canonical game titles require a user-supplied CRC32 DAT in
+renderer. The current launch path supports raw iNES cartridges and NES 2.0 cartridges
+using implemented mappers and NTSC-compatible timing. NES 2.0 extended mapper
+IDs and ROM/RAM size fields are parsed; unsupported submappers, unsupported
+mapper IDs, PAL/Dendy timing, archive members, audio output and full
+compatibility validation remain future work. Canonical game titles require a user-supplied CRC32 DAT in
 assets/dat/nes-roms.dat; a filename alone is never treated as the game's
 identity. SDL's normalized Gamepad mapping supports compatible USB/Bluetooth
 controllers; XInput/DirectInput are not independent backends.
