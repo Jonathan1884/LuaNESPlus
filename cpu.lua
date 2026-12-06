@@ -1264,7 +1264,7 @@ function CPU:rw_op(instr, mode, store)
 end
 
 function CPU:a_op(instr)
-    self.clk = self.clk + CLK[2]
+    if not self._cycle_mode then self.clk = self.clk + CLK[2] end
     self.data = self._a
     instr(self)
     self._a = self.data
@@ -1363,22 +1363,8 @@ function CPU:_run_once_dbg()
         self.clk = self.clk_target
         return
     end
-    -- "we have breakpoints at home"
-    -- "breakpoints at home:"
-    local breakpoint = 0xE144
-    if self._pc == breakpoint then
-        asd = asd
-    end
-
-    self.opcode = self:fetch(self._pc)
-    self.dbgPrintState()
-    self._pc = band(self._pc + 1, 0xffff)
-
-    local operationData = DISPATCH[self.opcode]
-    local operation = operationData[1]
-    operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
-    self._pc = band(self._pc, 0xffff)
-    --self[operationData[1]](self, operationData[2], operationData[3], operationData[4])
+    self:printState()
+    return self:_run_once()
 end
 
 function CPU:_run_once_ppu_sync()
