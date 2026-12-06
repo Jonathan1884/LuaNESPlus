@@ -7,16 +7,31 @@ require "rom"
 require "palette"
 require "pads"
 
-local band, bor, bxor, bnot, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.bnot, bit.lshift, bit.rshift
-local map, rotatePositiveIdx, nthBitIsSet, nthBitIsSetInt =
-    UTILS.map,
-    UTILS.rotatePositiveIdx,
-    UTILS.nthBitIsSet,
-    UTILS.nthBitIsSetInt
-
 NES = {}
 local NES = NES
 NES._mt = { __index = NES }
+
+local function build_config(opts)
+    if type(opts.file) ~= "string" or opts.file == "" then
+        error("NES:new requires opts.file to be a non-empty ROM filename", 3)
+    end
+    if opts.pc ~= nil and
+        (type(opts.pc) ~= "number" or opts.pc ~= math.floor(opts.pc) or opts.pc < 0 or opts.pc > 0xffff)
+    then
+        error("NES:new opts.pc must be an integer from 0x0000 through 0xffff", 3)
+    end
+    if opts.loglevel ~= nil and
+        (type(opts.loglevel) ~= "number" or opts.loglevel ~= opts.loglevel or opts.loglevel < 0)
+    then
+        error("NES:new opts.loglevel must be a non-negative number", 3)
+    end
+
+    return {
+        romfile = opts.file,
+        pc = opts.pc,
+        loglevel = opts.loglevel == nil and 0 or opts.loglevel
+    }
+end
 
 function NES:reset()
     self.audio, self.video, self.input = { spec = {} }, { palette = {} }, {}
@@ -29,37 +44,20 @@ function NES:reset()
     self.pads:reset()
     cpu:boot()
     self.rom:load_battery()
+
+    -- A reset begins a new emulated session, not merely a new CPU frame.
+    self.frame = 0
 end
 
 function NES:run_once()
-    --prof.push("NES:run_once")
-    --prof.push("ppu:setup_frame")
     self.cpu.ppu:setup_frame()
-    --prof.pop("ppu:setup_frame")
-
-    --prof.push("cpu:run")
     self.cpu:run()
-    --prof.pop("cpu:run")
-
-    --prof.push("vsync")
-    --prof.push("ppu:vsync")
     self.cpu.ppu:vsync()
-    --prof.pop("ppu:vsync")
-    --print "ppu vsync"
-    --print(self.cpu.clk)
-    --prof.push("apu:vsync")
     self.cpu.apu:vsync()
-    --prof.pop("apu:vsync")
-    --print "apu vsync"
-    --print(self.cpu.clk)
-    --prof.push("cpu:vsync")
     self.cpu:vsync()
-    --prof.pop("cpu:vsync")
     self.rom:vsync()
-    --prof.pop("vsync")
 
     self.frame = self.frame + 1
-    --prof.pop("NES:run_once")
 end
 
 jit.off(NES.run_once)
@@ -80,41 +78,28 @@ end
 
 function NES:new(opts)
     opts = opts or {}
-    local conf = { romfile = opts.file, pc = opts.pc or nil, loglevel = opts.loglevel or 0 }
+    if type(opts) ~= "table" then
+        error("NES:new options must be a table", 2)
+    end
+
+    -- Fail before constructing the CPU/PPU when the caller supplied an
+    -- invalid ROM path or palette. This keeps initialization errors clear.
+    local conf = build_config(opts)
+    local palette = opts.palette
+    if palette == nil then
+        palette = PALETTE:defacto_palette()
+    end
+    PALETTE:validate(palette)
+
     local nes = {}
-    local palette = opts.palette or PALETTE:defacto_palette()
     setmetatable(nes, NES._mt)
+    nes.palette = palette
+    nes.audio, nes.video, nes.input = { spec = {} }, { palette = {} }, {}
+
     nes.cpu = CPU:new(conf)
     nes.cpu.apu = APU:new(conf, nes.cpu)
-    --[[
-        clock_dma = function(clk)
-        end,
-        reset = function()
-        end,
-        vsync = function()
-        end,
-        do_clock = function()
-            return CPU.CLK[1]
-        end
-    }
-    ]]
-    --[[
-    nes.cpu.ppu = {
-        reset = function()
-        end,
-        vsync = function()
-        end,
-        setup_frame = function()
-        end,
-        sync = function(clk)
-        end
-    }
-    --]]
     nes.cpu.ppu = PPU:new(conf, nes.cpu, palette)
-    nes.pads = {
-        reset = function()
-        end
-    }
+
     nes.rom = ROM.load(conf, nes.cpu, nes.cpu.ppu)
     nes.pads = Pads:new(conf, nes.cpu, nes.cpu.apu)
 
@@ -122,3 +107,5 @@ function NES:new(opts)
     nes.frame_target = nil
     return nes
 end
+
+return NES

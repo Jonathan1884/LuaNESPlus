@@ -156,4 +156,29 @@ reset_ppu:reset(false)
 eq(reset_ppu.fiber, nil, "reset clears PPU coroutine")
 eq(reset_ppu.bound_main_loop, nil, "reset clears bound PPU coroutine")
 
+-- Palette indices are consistently 1-based across both palette generators
+-- and the PPU. Index zero previously selected nil for universal background.
+local generated_palette = {}
+for i = 1, 512 do
+    generated_palette[i] = {i % 256, (i + 1) % 256, (i + 2) % 256}
+end
+local palette_ram = {}
+for i = 1, 0x20 do palette_ram[i] = 0 end
+palette_ram[1] = 0x3f
+local color_ppu = make_ppu({
+    palette = generated_palette,
+    palette_ram = palette_ram,
+    coloring = 0x3f,
+    emphasis = 0,
+    output_color = {}
+})
+color_ppu:update_output_color()
+eq(color_ppu.output_color[1], generated_palette[0x40],
+    "PPU color lookup adds one to the 6-bit palette index")
+color_ppu.emphasis = 0x1c0
+color_ppu:update_output_color()
+eq(color_ppu.output_color[1], generated_palette[512],
+    "PPU color lookup reaches final emphasis palette entry")
+
+
 print("PPU core regression tests passed")
