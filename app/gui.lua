@@ -438,6 +438,11 @@ function Gui:launch_game(game)
  self.status="Running: "..tostring(game.title)
  if self.core.audio_error then self.status=self.status.." (audio unavailable: "..tostring(self.core.audio_error)..")" end
 end
+function Gui:shutdown()
+ if self.game_properties then self.game_properties:close(); self.game_properties=nil end
+ if self.input_editor_window then self.input_editor_window:close(); self.input_editor_window=nil end
+ self:stop_game(false)
+end
 function Gui:stop_game(update_status)
  if self.core then
   pcall(self.core.shutdown,self.core)
