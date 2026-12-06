@@ -144,4 +144,6 @@ function M.save(path,values)
  }
  return write_atomic(path,table.concat(lines,"\n").."\n")
 end
+M.read_text=read_file
+M.write_text_atomic=write_atomic
 return M
