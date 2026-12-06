@@ -12,8 +12,6 @@ local Emulator=require("app.emulator")
 local Profiles=require("app.game_profiles")
 local GameProperties=require("app.game_properties")
 local InputEditor=require("app.input_editor")
-local Profiles=require("app.game_profiles")
-local GameProperties=require("app.game_properties")
 local Gui={}; Gui.__index=Gui
 local C={
  bg={248,249,251},white={255,255,255},ink={35,39,46},muted={105,112,122},
