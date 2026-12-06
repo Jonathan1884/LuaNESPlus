@@ -26,7 +26,7 @@ function Gui.new(platform,settings_path)
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
-  local ok,why=platform:set_video_backend(self.prefs.video_backend)
+  local ok,why=platform:set_video_backend(self.prefs.video_backend,{glsl=self.prefs.opengl_glsl})
   if not ok then self.status="Video backend unavailable: "..tostring(why); self.prefs.video_backend="software" end
  end
  return self
@@ -309,11 +309,39 @@ function Gui:draw_settings()
   local choices={{label="Software",value="software"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"},{label="OpenGL 4.6",value="opengl_46"}}
   self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(item)
    local v=item.value
+   if v=="software" then self.software_warning=true; return end
    if v=="opengl_21" then self.video_warning=true; return end
    self:apply_video_backend(v,names)
   end)
-  self:label(250,250,"The game runs in a separate window. OpenGL uses GLSL and preserves the NES aspect ratio.",C.muted)
-  if self.prefs.video_backend=="opengl_21" then self:label(250,280,"Legacy compatibility renderer; use only when 3.3/4.6 is unavailable.",{170,90,45}) end
+  self:label(250,250,"The game runs in a separate window and preserves the NES aspect ratio.",C.muted)
+  if self.prefs.video_backend:match("^opengl_") then
+   local forced=self.prefs.video_backend~="opengl_21"
+   local checked=forced or self.prefs.opengl_glsl
+   self.p:rounded_rect(250,292,20,20,3,C.white,C.line)
+   if checked then
+    self.p:line(254,302,5,5,C.blue)
+    self.p:line(259,307,8,-10,C.blue)
+   end
+   self:label(282,292,"Use GLSL shaders",C.ink)
+   if forced then
+    self:label(282,320,"Required by the OpenGL 3.3/4.6 core profile.",C.muted)
+   else
+    self:label(282,320,"Off uses the standard fixed-function OpenGL 2.1 pipeline.",C.muted)
+    self:hit(246,286,270,34,function()
+     local previous=self.prefs.opengl_glsl
+     self.prefs.opengl_glsl=not previous
+     local ok,why=self.p:set_video_backend("opengl_21",{glsl=self.prefs.opengl_glsl})
+     if not ok then
+      self.prefs.opengl_glsl=previous
+      self.status="Could not switch OpenGL 2.1 mode: "..tostring(why)
+      return
+     end
+     self.prefs.video_backend="opengl_21"; self:save()
+     self.status="OpenGL 2.1 rendering mode set to "..(self.prefs.opengl_glsl and "GLSL" or "standard fixed-function").."."
+    end)
+   end
+  end
+  if self.prefs.video_backend=="opengl_21" then self:label(250,360,"Legacy compatibility renderer; use only when 3.3/4.6 is unavailable.",{170,90,45}) end
  elseif self.settings_page=="Interface" then
   local language_choices={}
   for _,lang in ipairs(i18n.languages) do language_choices[#language_choices+1]={label=lang.native,code=lang.code} end
@@ -382,6 +410,7 @@ function Gui:stop_game(update_status)
   pcall(self.core.shutdown,self.core)
   self.core=nil
  end
+ if self.p.video and self.p.video.close_window then pcall(self.p.video.close_window,self.p.video) end
  self.running_game=nil
  if update_status~=false then self.status="Emulation stopped." end
 end
@@ -435,10 +464,24 @@ function Gui:draw_input_editor()
  self:button(x+w-112,y+h-40,96,28,"Close",function() self.input_editor=nil end,false,true)
 end
 function Gui:apply_video_backend(backend,names)
- local ok,why=self.p:set_video_backend(backend)
+ local ok,why=self.p:set_video_backend(backend,{glsl=self.prefs.opengl_glsl})
  if not ok then self.status="Could not switch renderer: "..tostring(why); return end
  self.prefs.video_backend=backend; self:save()
  self.status="Video backend set to "..((names and names[backend]) or backend)..". The game window will use it when a frame is presented."
+end
+function Gui:draw_software_warning()
+ if not self.software_warning then return end
+ local x,y,w,h=300,245,520,220
+ self.p:rounded_rect(x,y,w,h,7,{255,255,255},{185,192,202})
+ self.p:rect(x+1,y+1,w-2,42,246,247,249)
+ self:label(x+18,y+14,"Software Renderer Warning",C.ink)
+ self:label(x+20,y+68,"Software renderer may slow down gameplay, it is recommended",C.ink,nil,480)
+ self:label(x+20,y+94,"you use OpenGL as it is much faster while being usable on all systems.",C.ink,nil,480)
+ self:button(x+250,y+156,116,36,"Cancel",function() self.software_warning=false end,false,true)
+ self:button(x+378,y+156,122,36,"Use",function()
+  self.software_warning=false
+  self:apply_video_backend("software",{software="Software"})
+ end,true)
 end
 function Gui:draw_video_warning()
  if not self.video_warning then return end
@@ -446,8 +489,8 @@ function Gui:draw_video_warning()
  self.p:rounded_rect(x,y,w,h,7,{255,255,255},{185,192,202})
  self.p:rect(x+1,y+1,w-2,42,246,247,249)
  self:label(x+18,y+14,"Legacy OpenGL warning",C.ink)
- self:label(x+20,y+68,"OpenGL 2.1 is severely outdated and uses GLSL 1.20.",C.ink)
- self:label(x+20,y+96,"Select it only if OpenGL 3.3 or 4.6 cannot run.",C.muted)
+ self:label(x+20,y+68,"OpenGL 2.1 is a legacy compatibility profile.",C.ink)
+ self:label(x+20,y+96,"It supports GLSL 1.20 or the standard fixed-function pipeline.",C.muted)
  self:button(x+250,y+156,116,36,"Cancel",function() self.video_warning=false end,false,true)
  self:button(x+378,y+156,122,36,"Use",function()
   self.video_warning=false
@@ -480,6 +523,7 @@ function Gui:draw()
  else self:draw_games() end
  self:draw_dropdown_overlay()
  self:draw_video_warning()
+ self:draw_software_warning()
  self:draw_jit_cache_warning()
  self.p:present()
 end

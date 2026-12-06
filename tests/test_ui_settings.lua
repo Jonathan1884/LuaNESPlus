@@ -10,6 +10,7 @@ prefs.audio_rate=48000
 prefs.volume=0.37
 prefs.input_backend="dinput"
 prefs.video_backend="vulkan"
+prefs.opengl_glsl=false
 prefs.bindings.up="Up"
 prefs.bindings.a="Space"
 assert(Settings.save(p,{language="en",games_directory="C:\\Games",preferences=prefs}))
@@ -22,6 +23,8 @@ assert(loaded.preferences.audio_rate==48000)
 assert(math.abs(loaded.preferences.volume-0.37)<0.001)
 assert(loaded.preferences.input_backend=="dinput")
 assert(loaded.preferences.video_backend=="vulkan")
+assert(loaded.preferences.opengl_glsl==false)
+assert(UI.validate({opengl_glsl="false"}).opengl_glsl==true)
 assert(loaded.preferences.bindings.up=="Up")
 assert(loaded.preferences.bindings.a=="Space")
 local choices={"512KB","1MB","2MB","3MB","4MB","8MB","16MB","24MB"}

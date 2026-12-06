@@ -1,5 +1,5 @@
 local M={}
-M.defaults={execution_mode="jit",jit_cache_size="4MB",audio_backend="sdl",audio_rate=44100,volume=1,input_backend="sdl",video_backend="software",
+M.defaults={execution_mode="jit",jit_cache_size="4MB",audio_backend="sdl",audio_rate=44100,volume=1,input_backend="sdl",video_backend="software",opengl_glsl=true,
 bindings={up="W",down="S",left="A",right="D",select="I",start="Return",b="P",a="O"}}
 M.choices={execution_mode={"interpreter","jit"},jit_cache_size={"512KB","1MB","2MB","3MB","4MB","8MB","16MB","24MB"},audio_backend={"sdl","openal"},audio_rate={44100,48000},
 input_backend={"sdl","xinput","dinput","keyboard_mouse"},video_backend={"software","opengl_21","opengl_33","opengl_46","vulkan","d3d11","null"}}
@@ -14,6 +14,7 @@ function M.validate(v)
   for _,choice in ipairs(M.choices[k]) do if v[k]==choice then o[k]=choice end end
  end
  if type(v.volume)=="number" then o.volume=math.max(0,math.min(1,v.volume)) end
+ if type(v.opengl_glsl)=="boolean" then o.opengl_glsl=v.opengl_glsl end
  if type(v.bindings)=="table" then for k in pairs(o.bindings) do
   if type(v.bindings[k])=="string" and #v.bindings[k]<=512 then o.bindings[k]=v.bindings[k] end
  end end
