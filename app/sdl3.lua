@@ -231,6 +231,23 @@ function M:poll()
   return names[key] or (key>=97 and key<=122 and string.char(key-32))
    or (key>=48 and key<=57 and string.char(key)) or nil
  end
+ local input_editor=self.input_editor_window
+ if input_editor and input_editor.id then
+  local event_window=(e.type==0x210 and e.window.windowID)
+   or (e.type==0x400 and e.motion.windowID)
+   or ((e.type==0x401 or e.type==0x402) and e.button.windowID)
+   or ((e.type==0x300 or e.type==0x301) and e.key.windowID)
+   or (e.type==0x303 and e.text.windowID)
+   or (e.type==0x403 and e.wheel.windowID)
+  if event_window and tonumber(event_window)==input_editor.id then
+   if e.type==0x210 then return {type="input_editor_closed"} end
+   if e.type==0x401 and e.button.down then return {type="input_editor_mouse_down",x=e.button.x,y=e.button.y} end
+   if e.type==0x403 then return {type="input_editor_wheel",y=e.wheel.y} end
+   if e.type==0x300 and e.key.down then return {type="input_editor_key_down",name=key_name(e.key.key)} end
+   if e.type==0x303 and e.text.text~=nil then return {type="input_editor_text_input",text=ffi.string(e.text.text)} end
+   return {type="other"}
+  end
+ end
  local properties=self.game_properties_window
  if properties and properties.id then
   local event_window=(e.type==0x210 and e.window.windowID)
