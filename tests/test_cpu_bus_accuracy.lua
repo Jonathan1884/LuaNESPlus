@@ -84,4 +84,30 @@ eq(cpu:fetch(0x1234), 0x5a, "undriven CPU read retains data bus")
 cpu:store(0x1234, 0xa7)
 eq(cpu.data, 0xa7, "CPU write updates internal data bus")
 
+
+-- With MMC3 PPU synchronization enabled, each real CPU bus access advances
+-- the PPU to that bus-cycle edge instead of waiting for instruction end.
+do
+    local sync_events = {}
+    local sync_cpu = CPU:new({ loglevel = 0 })
+    sync_cpu.ppu_sync = true
+    sync_cpu.ppu = {
+        sync = function(_, clock)
+            sync_events[#sync_events + 1] = clock
+        end
+    }
+    map_bytes(sync_cpu, 0xb000, { 0xea, 0x5a })
+    sync_cpu._pc = 0xb000
+    sync_cpu:run_once()
+    eq(table.concat(sync_events, ","), "12,24",
+        "PPU synchronizes before each implied instruction bus access")
+
+    sync_events = {}
+    sync_cpu._bus_cycle_clock = sync_cpu.clk
+    sync_cpu:store(0x5000, 0xa5)
+    eq(table.concat(sync_events, ","), tostring(sync_cpu.clk + CPU.RP2A03_CC),
+        "PPU synchronizes before a CPU write callback")
+    sync_cpu._bus_cycle_clock = nil
+end
+
 print("CPU bus accuracy tests passed")
