@@ -131,6 +131,7 @@ function M.save(path,values)
   "version=1","language="..encode(values.language),
   "games_directory="..encode(values.games_directory or ""),
   "pref_execution_mode="..encode(p.execution_mode),
+  "pref_jit_cache_size="..encode(p.jit_cache_size),
   "pref_audio_backend="..encode(p.audio_backend),
   "pref_audio_rate="..tostring(p.audio_rate),"pref_volume="..tostring(p.volume),
   "pref_input_backend="..encode(p.input_backend),"pref_video_backend="..encode(p.video_backend),
