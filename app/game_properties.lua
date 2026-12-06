@@ -111,8 +111,8 @@ function M:draw()
    local x,y=204+col*170,150+row*126
    local selected=self.profile.banner==name
    self:rect(x,y,156,116,selected and C.soft or C.white)
-   self:image("assets/banners/"..name,x+7,y+6,96,96)
-   self:text(name:gsub("%.png$",""),x+108,y+48,C.ink)
+   self:image("assets/banners/"..name,x+34,y+5,88,88)
+   self:text(name:gsub("%.png$",""),x+8,y+96,C.ink)
   end
   self:button(544,528,170,30,"Choose custom PNG",self.profile.banner=="custom")
   self:text(self.profile.banner=="custom" and "Custom image selected" or "Presets are 200 × 200 pixels",204,532,C.muted)
@@ -124,7 +124,7 @@ function M:draw()
   for i,name in ipairs(options) do
    local y=178+(i-1)*66
    self:button(204,y,430,48,name,self.profile.region==name or (name=="Auto" and not self.profile.region))
-   self:text(name=="Auto" and "Use detected region" or ("Force "..name.." timing"),650,y+16,C.muted)
+   self:text(name=="Auto" and "Detected" or ("Force "..name),650,y+16,C.muted)
   end
  end
  self:rect(0,560,760,1,C.line)
