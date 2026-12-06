@@ -147,6 +147,21 @@ function CPU:peek_ram(addr)
     return self.ram[band(addr, RAM_SIZE - 1)]
 end
 
+function CPU:read_ram(addr)
+    local value = self.ram[band(addr, RAM_SIZE - 1)]
+    if type(value) == "number" then
+        self.data_bus = band(value, 0xff)
+    end
+    return value
+end
+
+function CPU:write_ram(addr, value)
+    value = band(value, 0xff)
+    self.ram[band(addr, RAM_SIZE - 1)] = value
+    self.data_bus = value
+    return value
+end
+
 function CPU:poke_ram(addr, data)
     self.ram[addr % RAM_SIZE] = band(data, 0xff)
 end
@@ -159,7 +174,9 @@ function CPU:fetch(addr)
         addr = band(addr, 0xffff)
     end
     local value = self._fetch[addr](addr)
-    self.data_bus = band(value, 0xff)
+    if type(value) == "number" then
+        self.data_bus = band(value, 0xff)
+    end
     return value
 end
 
@@ -180,7 +197,8 @@ end
 -- to explicit per-cycle execution.
 function CPU:read_cycle(addr, known_value)
     addr = band(addr, 0xffff)
-    local value = band(known_value == nil and self:fetch(addr) or known_value, 0xff)
+    local raw_value = known_value == nil and self:fetch(addr) or known_value
+    local value = type(raw_value) == "number" and band(raw_value, 0xff) or (self.data_bus or 0)
     self.addr = addr
     self.data_bus = value
     self.clk = self.clk + CLK[1]
@@ -519,13 +537,13 @@ function CPU:store_mem()
 end
 
 function CPU:store_zpg()
-    self.ram[self.addr] = self.data
+    self:write_ram(self.addr, self.data)
 end
 
 ------ stack management ------
 function CPU:push8(data)
     local sp = self._sp
-    self.ram[0x0100 + sp] = band(data, 0xff)
+    self:write_ram(0x0100 + sp, data)
     self._sp = band(sp - 1, 0xff)
 end
 
@@ -537,7 +555,7 @@ end
 
 function CPU:pull8()
     self._sp = band(self._sp + 1, 0xff)
-    return self.ram[0x0100 + self._sp]
+    return self:read_ram(0x0100 + self._sp)
 end
 
 function CPU:pull16()
@@ -562,7 +580,7 @@ function CPU:zpg(read, write)
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[3]
 
-    self.data = read and self.ram[self.addr] or self.data
+    self.data = read and self:read_ram(self.addr) or self.data
     self.clk = self.clk + ((read and write) and CLK[2] or 0)
     --[[
         if read then
@@ -647,7 +665,7 @@ function CPU:ind_x(read, write)
     local addr = self:fetch(self._pc) + self._x
     self._pc = self._pc + 1
     self.clk = self.clk + CLK[5]
-    self.addr = bor(self.ram[band(addr, 0xff)], lshift(self.ram[band(addr + 1, 0xff)], 8))
+    self.addr = bor(self:read_ram(band(addr, 0xff)), lshift(self:read_ram(band(addr + 1, 0xff)), 8))
     return self:read_write(read, write)
 end
 
@@ -656,15 +674,15 @@ function CPU:ind_y(read, write)
     local addr = self:fetch(self._pc)
     self._pc = self._pc + 1
     local ram = self.ram
-    local indexed = ram[addr] + self._y
+    local indexed = self:read_ram(addr) + self._y
     self.clk = self.clk + CLK[4]
     if write then
         self.clk = self.clk + CLK[1]
-        self.addr = lshift(ram[band(addr + 1, 0xff)], 8) + indexed
+        self.addr = lshift(self:read_ram(band(addr + 1, 0xff)), 8) + indexed
         addr = self.addr - band(indexed, 0x100) -- for inlining fetch
         self:fetch(addr)
     else
-        self.addr = band(lshift(ram[band(addr + 1, 0xff)], 8) + indexed, 0xffff)
+        self.addr = band(lshift(self:read_ram(band(addr + 1, 0xff)), 8) + indexed, 0xffff)
         if band(indexed, 0x100) ~= 0 then
             addr = band(self.addr - 0x100, 0xffff) -- for inlining fetch
             self:fetch(addr)
