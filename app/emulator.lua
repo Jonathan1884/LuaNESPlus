@@ -5,7 +5,7 @@ local M={}
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
-local AUDIO_GAIN=8
+local AUDIO_GAIN=2
 local GAMEPAD_DEFAULT={
  a="south",b="east",select="back",start="start",
  up="dpad-up",down="dpad-down",left="dpad-left",right="dpad-right"
