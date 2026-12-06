@@ -1,0 +1,143 @@
+-- Focused regression tests for PPU register and lifecycle invariants.
+-- Run with LuaJIT from the repository root: luajit tests/test_ppu_core.lua
+
+bit = require("bit")
+dofile("utils.lua")
+dofile("cpu.lua")
+dofile("ppu.lua")
+
+local function eq(actual, expected, label)
+    assert(actual == expected, string.format("%s: expected %s, got %s",
+        label, tostring(expected), tostring(actual)))
+end
+
+local function make_ppu(fields)
+    fields = fields or {}
+    return setmetatable(fields, PPU._mt)
+end
+
+-- OAMDATA reads must return the value placed on the PPU I/O latch.
+local oam = make_ppu({
+    any_show = false,
+    regs_oam = 7,
+    sp_ram = { [8] = 0x9a },
+    io_latch = 0
+})
+eq(oam:peek_2004(), 0x9a, "OAMDATA read returns OAM byte")
+
+-- During rendering, OAMDATA exposes the internal OAM data latch.
+local rendering_oam = make_ppu({
+    any_show = true,
+    regs_oam = 0,
+    sp_ram = { [1] = 0x11 },
+    sp_latch = 0x6d,
+    io_latch = 0,
+    cpu = {
+        current_clock = function() return 0 end,
+        next_frame_clock = function() return 1000000 end
+    },
+    update = function() end
+})
+eq(rendering_oam:peek_2004(), 0x6d, "OAMDATA rendering read returns OAM latch")
+
+-- Palette reads are immediate, preserve the upper open-bus bits, and refill
+-- the delayed PPUDATA buffer from the mirrored nametable address ($2Fxx).
+local palette_ppu = make_ppu({
+    update = function() end,
+    update_vram_addr = function() end,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x3f10,
+    io_latch = 0xc0,
+    io_buffer = 0x55,
+    palette_ram = { [1] = 0x2a, [17] = 0x15 },
+    coloring = 0x3f,
+    nmt_ref = {
+        [0] = {},
+        [1] = {},
+        [2] = {},
+        [3] = { [0x310] = 0x7b }
+    },
+    chr_peek = function() error("palette read must not read CHR at $3Fxx") end
+})
+eq(palette_ppu:peek_2007(), 0xea, "palette read uses mirrored entry and open bus")
+eq(palette_ppu.io_buffer, 0x7b, "palette read refills PPUDATA buffer from $2F10")
+
+-- Ordinary PPUDATA reads return the previous buffer, then fetch the new byte.
+local buffered_ppu = make_ppu({
+    update = function() end,
+    update_vram_addr = function() end,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x2000,
+    io_latch = 0,
+    io_buffer = 0x34,
+    nmt_ref = { [0] = { [0] = 0x56 }, [1] = {}, [2] = {}, [3] = {} },
+    chr_peek = function() error("nametable read must not use CHR") end
+})
+eq(buffered_ppu:peek_2007(), 0x34, "PPUDATA returns previous buffer")
+eq(buffered_ppu.io_buffer, 0x56, "PPUDATA fetches next nametable byte")
+
+-- Nametable writes must still work when the mapper has disabled LUT tracking.
+local nametable_ppu = make_ppu({
+    update = function() end,
+    update_vram_addr = function() end,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x2000,
+    io_latch = 0,
+    palette = {},
+    palette_ram = {},
+    coloring = 0x3f,
+    emphasis = 0,
+    output_color = {},
+    output_bg_color = 0,
+    nmt_ref = { [0] = { [0] = 0 }, [1] = {}, [2] = {}, [3] = {} },
+    lut_update = nil,
+    chr_mem_writable = false
+})
+nametable_ppu:poke_2007(nil, 0x66)
+eq(nametable_ppu.nmt_ref[0][0], 0x66, "nametable write without LUT tracking")
+
+-- A12 monitoring must install the instance method, not a nil global.
+local a12_signals = 0
+local monitor
+monitor = {
+    a12_signaled = function(self, clock)
+        eq(self, monitor, "A12 callback receiver")
+        eq(clock, 1234, "A12 callback clock")
+        a12_signals = a12_signals + 1
+    end
+}
+local monitor_ppu = make_ppu({
+    a12_state = false,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x1000,
+    io_addr = 0x1000,
+    vclk = 300,
+    hclk = 10,
+    cpu = { current_clock = function() return 1234 end }
+})
+monitor_ppu:monitor_a12_rising_edge(monitor)
+eq(monitor_ppu.update_scroll_address_line, monitor_ppu.update_scroll_address_line_monitor_a12,
+    "A12 monitor installs scroll-address callback")
+monitor_ppu:update_scroll_address_line()
+eq(a12_signals, 1, "scroll A12 rising edge notifies mapper")
+monitor_ppu:update_address_line()
+eq(a12_signals, 1, "same A12 level does not notify twice")
+
+-- Reset must discard a suspended PPU coroutine so the next run starts a new frame.
+local reset_palette = {}
+for i = 0, 63 do reset_palette[i] = i end
+local reset_ppu = make_ppu({
+    conf = { sprite_limit = true },
+    cpu = { add_mappings = function() error("mapping=false must skip CPU mappings") end },
+    palette = reset_palette,
+    output_color = {},
+    nmt_mem = { [0] = {}, [1] = {} },
+    nmt_ref = {},
+    fiber = function() end,
+    bound_main_loop = function() end
+})
+reset_ppu:reset(false)
+eq(reset_ppu.fiber, nil, "reset clears PPU coroutine")
+eq(reset_ppu.bound_main_loop, nil, "reset clears bound PPU coroutine")
+
+print("PPU core regression tests passed")
