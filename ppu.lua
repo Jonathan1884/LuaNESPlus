@@ -568,7 +568,7 @@ function PPU:update_scroll_address_line_monitor_a12()
     if self.a12_monitor then
         local a12_state = band(self.scroll_addr_5_14, 0x3000) == 0x1000
         if not self.a12_state and a12_state then
-            self.a12_monitor.a12_signaled(self.cpu:current_clock())
+            self.a12_monitor:a12_signaled(self.cpu:current_clock())
         end
         self.a12_state = a12_state
     end
