@@ -409,6 +409,7 @@ function Gui:stop_game(update_status)
   pcall(self.core.shutdown,self.core)
   self.core=nil
  end
+ if self.p.video and self.p.video.close_window then pcall(self.p.video.close_window,self.p.video) end
  self.running_game=nil
  if update_status~=false then self.status="Emulation stopped." end
 end
