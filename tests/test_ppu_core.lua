@@ -318,7 +318,7 @@ forced_blank_universal:render_pixel()
 eq(forced_blank_universal.output_pixels[1], "universal",
     "forced blank outside palette RAM uses universal background color")
 
-local forced_blank_palette = make_forced_blank_ppu(0x12, 0x3f00)
+local forced_blank_palette = make_forced_blank_ppu(0x02, 0x3f00)
 forced_blank_palette:render_pixel()
 eq(forced_blank_palette.output_pixels[1], "palette-entry-2",
     "forced blank uses low five bits of the full palette address")
