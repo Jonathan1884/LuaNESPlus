@@ -1,5 +1,5 @@
-local band, bor, bxor, bnot, lshift, rshift =
-    bit.band, bit.bor, bit.bxor, bit.bnot, bit.lshift, bit.rshift
+local band, bor, bnot, lshift, rshift =
+    bit.band, bit.bor, bit.bnot, bit.lshift, bit.rshift
 local nthBitIsSetInt = UTILS.nthBitIsSetInt
 
 Pads = {}
