@@ -1224,31 +1224,31 @@ function CPU:_run_once_dbg()
 end
 
 function CPU:_run_once_ppu_sync()
-    self:_run_once()
+    -- Keep debug dispatch and PPU synchronization composable per instance.
+    local run_once = self._debug_enabled and self._run_once_dbg or self._run_once
+    run_once(self)
     self.ppu:sync(self.clk)
 end
 
 CPU.run_once = CPU._run_once
 
 function CPU:run()
-    if self.conf.loglevel >= 3 or self.dbgPrint
-        and self._run_once ~= self._run_once_dbg then
+    local debug_enabled = self.conf.loglevel >= 3 or not not self.dbgPrint
+    self._debug_enabled = debug_enabled
+    if debug_enabled then
         self.dbgPrintState = function()
             self:printState()
         end
-        self._run_once = self._run_once_dbg
-        if self._run_once == self.run_once then
-            self.run_once = self._run_once_dbg
-        end
-    elseif self.dbgPrintState ~= self._dbgPrintState then
+    else
         self.dbgPrintState = self._dbgPrintState
     end
-    if self.ppu_sync and self._raw_run_once then
+
+    -- Select the complete execution path for this CPU instance. Avoid the
+    -- previous shared class flag, which let one NES instance affect another.
+    if self.ppu_sync then
         self.run_once = self._run_once_ppu_sync
-        self._raw_run_once = false
-    elseif not self.ppu_sync and not self._raw_run_once then
-        self.run_once = self._run_once
-        self._raw_run_once = true
+    else
+        self.run_once = debug_enabled and self._run_once_dbg or self._run_once
     end
 
     self:do_clock()
