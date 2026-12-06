@@ -76,7 +76,7 @@ function M.audio_to_f32(samples,state,volume)
  if state then state.previous_input=previous_input; state.previous_output=previous_output end
  return ffi.string(out,#samples*ffi.sizeof("float"))
 end
-function M.new(path,platform,prefs)
+function M.new(path,platform,prefs,region_override)
  if type(path)~="string" or path=="" then error("A cartridge path is required",2) end
  prefs=prefs or {}
  configure_execution_engine(prefs)
@@ -89,7 +89,7 @@ function M.new(path,platform,prefs)
   up=Pad.UP,down=Pad.DOWN,left=Pad.LEFT,right=Pad.RIGHT
  }
  local audio_rate=tonumber(prefs.audio_rate) or 44100
- local nes=NES:new({file=path,loglevel=0,audio_rate=audio_rate})
+ local nes=NES:new({file=path,loglevel=0,audio_rate=audio_rate,region=region_override})
  nes:reset()
  local audio_state={previous_input=0,previous_output=0}
  local audio_ok,audio_error=true,nil
