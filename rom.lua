@@ -54,6 +54,10 @@ function ROM:initialize(conf, cpu, ppu, basename, bytes, str)
         end
     end
 
+    if self.mapper == 2 and prg_count < 2 then
+        error("UxROM requires at least two 16 KiB PRG banks")
+    end
+
     self.prg_banks = {}
     do
         local prg_bank_size = 0x4000
