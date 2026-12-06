@@ -641,7 +641,8 @@ end
 function PPU:update_scroll_address_line_monitor_a12()
     self.name_io_addr = bor(band(bor(self.scroll_addr_0_4, self.scroll_addr_5_14), 0x0fff), 0x2000)
     if self.a12_monitor then
-        local a12_state = band(self.scroll_addr_5_14, 0x3000) == 0x1000
+        -- A12 is bit 12; A13 must not suppress a valid high level.
+        local a12_state = band(self.scroll_addr_5_14, 0x1000) ~= 0
         if not self.a12_state and a12_state then
             self.a12_monitor:a12_signaled(self.cpu:current_clock())
         end
