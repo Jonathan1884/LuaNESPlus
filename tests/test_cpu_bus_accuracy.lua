@@ -61,6 +61,16 @@ eq(table.concat(reads, ","), "32768,509,32769",
     "JSR reads low operand, stack dummy address, and high operand in order")
 eq(cpu.clk, CPU.CLK[6], "JSR consumes six cycles")
 
+-- An implied NOP must read the next PC address during its second cycle.
+reads = {}
+cpu:add_mappings(0xa000, function() return 0xea end, CPU.UNDEFINED)
+cpu:add_mappings(0xa001, function() return 0x5c end, CPU.UNDEFINED)
+cpu._pc = 0xa000
+cpu.clk = 0
+cpu:run_once()
+eq(table.concat(reads, ","), "40960,40961", "implied NOP performs its dummy PC read")
+eq(cpu.clk, CPU.CLK[2], "implied NOP consumes two cycles")
+
 -- CPU internal data bus holds its previous value on a callback that models
 -- an undriven/open-bus read, and writes drive the bus immediately.
 cpu.data = 0x5a
