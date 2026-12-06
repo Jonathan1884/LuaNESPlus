@@ -161,7 +161,9 @@ end
 
 function APU:reset(mapping)
   mapping = mapping == nil and true or mapping
-  self.cycles_ratecounter = 0
+  -- Reset the sample phase along with the CPU clock. The previous name
+  -- (cycles_ratecounter) did not reset the field used by proceed().
+  self.rate_counter = 0
   self.frame_divider = 0
   self.frame_irq_clock = CPU.FOREVER_CLOCK
   self.frame_irq_repeat = 0
@@ -178,7 +180,8 @@ function APU:reset(mapping)
   self.noise:reset()
   self.dmc:reset()
   self.mixer:reset()
-  self.buffer = {} -- ..clear -> this. Is it enough? (Or do we empty existing table)
+  self.buffer = {}
+  self.output = {}
   self.oscillator_clocks = APU.OSCILLATOR_CLOCKS[1]
 end
 
@@ -1012,6 +1015,9 @@ function DMC:update()
 end
 
 function DMC:poke_0(_addr, data)
+  -- Synchronize audio through the write timestamp before changing the DMC
+  -- timer period; otherwise the new rate is applied to elapsed time.
+  self.apu:update()
   self.loop = nthBitIsSetInt(data, 6) ~= 0
   self.irq_enable = nthBitIsSetInt(data, 7) ~= 0
   self.freq = DMC.LUT[band(data, 0x0f) + 1]
