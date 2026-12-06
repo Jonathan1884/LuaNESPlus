@@ -129,8 +129,9 @@ function CPU:current_clock()
     return self.clk
 end
 
-function CPU:peek_nop(addr)
-    return rshift(addr, 8)
+function CPU:peek_nop(_addr)
+    -- Unmapped reads expose the last value driven on the 2A03's data bus.
+    return self.data_bus or 0
 end
 
 function CPU:peek_jam_1(addr)
@@ -157,7 +158,9 @@ function CPU:fetch(addr)
     if addr < 0 or addr >= MAINMEM_SIZE then
         addr = band(addr, 0xffff)
     end
-    return self._fetch[addr](addr)
+    local value = self._fetch[addr](addr)
+    self.data_bus = band(value, 0xff)
+    return value
 end
 
 function CPU:store(addr, value)
@@ -166,7 +169,9 @@ function CPU:store(addr, value)
     end
     -- The 2A03 exposes an 8-bit data bus. Keep mapper/device callbacks
     -- from receiving values wider than one byte, even for external callers.
-    return self._store[addr](addr, band(value, 0xff))
+    value = band(value, 0xff)
+    self.data_bus = value
+    return self._store[addr](addr, value)
 end
 
 -- A real 2A03 bus transaction. Unlike fetch()/store(), these helpers model
@@ -240,6 +245,7 @@ function CPU:reset()
     self.data_bus = 0
     self.addr = 0
     self.opcode = nil
+    self._cycle_mode = false
 
     self._a = 0
     self._x = 0
