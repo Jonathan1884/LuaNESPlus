@@ -26,7 +26,7 @@ eq(ppu:peek_2002(), 0xdb, "PPUSTATUS combines status and open-bus bits")
 eq(ppu.io_latch, 0xdb, "PPUSTATUS drives the returned value onto the latch")
 eq(ppu.scroll_toggle, false, "PPUSTATUS resets the write toggle")
 eq(ppu.vblank, false, "PPUSTATUS read clears vblank")
-eq(ppu:peek_2xxx(), 0x1b, "write-only register read returns the low latch bits")
+eq(ppu:peek_2xxx(), 0xdb, "write-only register read returns the PPU I/O latch")
 
 -- A write to a write-only register updates the shared I/O latch, and a later
 -- read from another write-only register sees the same bus value.
