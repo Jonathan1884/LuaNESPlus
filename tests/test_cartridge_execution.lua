@@ -58,7 +58,7 @@ local function make_cartridge(prg_banks, chr_banks, trainer, patch_prg)
             self.chr_writable = writable
         end
     }
-    local raw_header = "NES\\x1a" .. string.rep("\\0", 12)
+    local raw_header = "NES\x1a" .. string.rep("\0", 12)
     local cpu = CPU:new({ loglevel = 0 })
     local rom = ROM:new({ romfile = "test.nes" }, cpu, ppu, "test.nes", bytes, raw_header)
     rom:reset()
