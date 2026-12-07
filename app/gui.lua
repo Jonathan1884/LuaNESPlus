@@ -28,7 +28,8 @@ function Gui.new(platform,settings_path)
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
   games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},mouse_state={},
-  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil
+  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil,
+  fps_limit_text=tostring(UI.validate(saved.preferences).fps_limit),fps_limit_editing=false
  },Gui)
  if self.stage=="complete" then self:scan() end
  if platform.set_video_backend and self.prefs.video_backend~="software" then
@@ -314,8 +315,8 @@ function Gui:draw_settings()
   self:hit(240,292,640,42,function(e) self.prefs.volume=clamp((e.x-250)/620,0,1); self.slider_drag=true; self:save() end)
   self.slider={x=250,y=292,w=620}
  elseif self.settings_page=="Graphics" then
-  local names={software="Software",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3",opengl_46="OpenGL 4.6"}
-  local choices={{label="Software",value="software"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"},{label="OpenGL 4.6",value="opengl_46"}}
+  local names={software="Software",vulkan="Vulkan",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3",opengl_46="OpenGL 4.6"}
+  local choices={{label="Software",value="software"},{label="Vulkan",value="vulkan"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"},{label="OpenGL 4.6",value="opengl_46"}}
   self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(item)
    local v=item.value
    if v=="software" then self.software_warning=true; return end
@@ -323,6 +324,14 @@ function Gui:draw_settings()
    self:apply_video_backend(v,names)
   end)
   self:label(250,250,"The game runs in a separate window and preserves the NES aspect ratio.",C.muted)
+  self:label(250,390,"FPS Limit (0 = unlimited)",C.muted)
+  self.p:rounded_rect(250,416,150,36,4,C.white,C.line)
+  self:label(262,425,self.fps_limit_text or tostring(self.prefs.fps_limit),C.ink)
+  self:hit(250,416,150,36,function()
+   self.fps_limit_editing=true
+   self.fps_limit_text=tostring(self.prefs.fps_limit)
+   self.status="Type an FPS limit from 0 to 1000, then press Enter. 0 disables the cap."
+  end)
   if self.prefs.video_backend:match("^opengl_") then
    local forced=self.prefs.video_backend~="opengl_21"
    local checked=forced or self.prefs.opengl_glsl
@@ -687,6 +696,18 @@ function Gui:handle(e)
   local open=self.open_dropdown
   open.offset=clamp((open.offset or 0)-math.floor(e.y or 0),0,math.max(0,#open.choices-6))
  elseif e.type=="key_down" or e.type=="key_up" then
+  if self.fps_limit_editing and e.type=="key_down" then
+   if e.name=="Return" then
+    local value=tonumber(self.fps_limit_text)
+    if value and value==math.floor(value) and value>=0 and value<=1000 then
+     self.prefs.fps_limit=value; self:save(); self.status=value==0 and "FPS limit disabled." or ("FPS limit set to "..value..".")
+    else self.status="Enter a whole number from 0 to 1000." end
+    self.fps_limit_editing=false
+   elseif e.name=="Escape" then self.fps_limit_editing=false; self.fps_limit_text=tostring(self.prefs.fps_limit)
+   elseif e.name=="Backspace" then self.fps_limit_text=(self.fps_limit_text or ""):sub(1,-2)
+   elseif e.name and e.name:match("^%d$") and #(self.fps_limit_text or "")<4 then self.fps_limit_text=(self.fps_limit_text or "")..e.name end
+   return true
+  end
   self.keyboard_state[e.name]=e.type=="key_down"
   if self.core then self.core:set_key(e.name,e.type=="key_down") end
   if e.type=="key_down" and self.capture and self.prefs.input_backend=="keyboard_mouse" then
