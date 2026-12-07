@@ -32,7 +32,7 @@ Install:
 4. **PowerShell 5.1 or later**.
 5. **32-bit SDL3 runtime**, **32-bit SDL_ttf 3.x runtime**, and
    **32-bit SDL_image 3.x runtime** from official SDL releases. Use matching
-   SDL3, SDL_ttf, and SDL_image release versions.
+   SDL3, SDL_ttf, and SDL_image release versions. For the Vulkan option, use an SDL3 build with its Vulkan renderer driver enabled and a machine with a working Vulkan-capable GPU driver / Vulkan loader.
 6. Font files listed in assets/fonts/README.md. At minimum,
    NotoSans-Regular.ttf is required by the current UI. Add the CJK and Arabic
    fallback files for full language coverage.
@@ -181,6 +181,10 @@ The controller selector routes input to exactly one selected backend:
   runtime fallback.
 - Keyboard + Mouse disables controller polling.
 
+SDL Gamepad axes are read using the SDL signed 16-bit `Sint16` ABI. Stick axes normalize asymmetrically across -32768..32767 to -1..1; trigger axes clamp their documented 0..32767 range to 0..1, so untouched or negative idle noise cannot appear as a fully pressed trigger.
+
+The Graphics settings page includes a manually typed FPS limit from 0 to 1000; zero disables the cap, and nonzero values cap the emulator to the lower of the selected limit and the cartridge region frame rate.
+
 The separate expression editor exposes live normalized axis and trigger values.
 On the Controller page, click a NES binding and then press a button or move a
 stick / trigger. Analog capture selects the first axis direction to cross
@@ -205,6 +209,7 @@ Implemented game-output backends:
 - `opengl_21`: OpenGL 2.1 compatibility context and GLSL 1.20 shaders.
 - `opengl_33`: OpenGL 3.3 core context and GLSL 3.30 shaders.
 - `opengl_46`: OpenGL 4.6 core context and GLSL 4.60 shaders.
+- `vulkan`: SDL3 Vulkan renderer, using SDL textures and the same indexed-frame upload path as software rendering. It is only available when the SDL3 runtime was built with the Vulkan renderer driver and a working Vulkan loader / GPU driver is installed.
 
 The OpenGL paths create a separate OpenGL game window, compile/link their
 shader programs, upload the RGBA frame texture, and draw a textured quad.
