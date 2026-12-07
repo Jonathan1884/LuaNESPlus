@@ -1,6 +1,6 @@
 -- Lazily activates exactly one controller API at a time.
 local M={}; M.__index=M
-local MODULES={sdl="app.gamepad_sdl",xinput="app.gamepad_xinput",dinput="app.gamepad_dinput"}
+local MODULES={sdl="app.gamepad_sdl",xinput="app.gamepad_xinput"}
 function M.new(sdl,window)
  return setmetatable({sdl=sdl,window=window,active=nil,active_backend=nil,errors={}},M)
 end

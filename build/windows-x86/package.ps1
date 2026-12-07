@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $runtime = (Resolve-Path $RuntimeDir).Path
 $out = [System.IO.Path]::GetFullPath($OutputDir)
-$required = @("LuaNESPlus.exe", "luajit.exe", "lua51.dll", "SDL3.dll", "SDL3_ttf.dll", "SDL3_image.dll", "LuaNESPlusInput.dll")
+$required = @("LuaNESPlus.exe", "luajit.exe", "lua51.dll", "SDL3.dll", "SDL3_ttf.dll", "SDL3_image.dll")
 foreach ($name in $required) {
     if (-not (Test-Path (Join-Path $runtime $name))) {
         throw "Missing $name in $runtime. See docs/WINDOWS_X86_BUILD.md."
@@ -31,7 +31,7 @@ foreach ($fallback in @("NotoSansCJK-Regular.ttc", "NotoSansArabic-Regular.ttf",
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item $out -ItemType Directory -Force | Out-Null
 New-Item (Join-Path $out "jit") -ItemType Directory -Force | Out-Null
-Get-ChildItem $runtime -Filter "*.dll" -File | Copy-Item -Destination $out
+Get-ChildItem $runtime -Filter "*.dll" -File | Where-Object { $_.Name -ne "LuaNESPlusInput.dll" } | Copy-Item -Destination $out
 foreach ($exe in @("LuaNESPlus.exe", "luajit.exe")) {
     Copy-Item (Join-Path $runtime $exe) $out
 }
