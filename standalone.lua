@@ -4,6 +4,7 @@ package.path="./?.lua;./?/init.lua;"..package.path
 local Paths=require("app.paths")
 local Sdl=require("app.sdl3")
 local Gui=require("app.gui")
+local FpsLimit=require("app.fps_limit")
 local settings_path,err=Paths.get_settings_path()
 if not settings_path then io.stderr:write("LuaNESPlus: "..tostring(err).."\n"); os.exit(1) end
 local platform,platform_err=Sdl.new()
@@ -25,10 +26,8 @@ end
 local function now()
  return tonumber(platform.sdl.SDL_GetPerformanceCounter())/performance_frequency
 end
-local function frame_rate(core)
- local rate=core and core.nes and core.nes.timing and core.nes.timing.frame_rate_hz
- if type(rate)~="number" or rate<=0 then return 60 end
- return rate
+local function frame_rate(core,prefs)
+ return FpsLimit.frame_rate(core,prefs)
 end
 
 local running=true
@@ -43,7 +42,7 @@ while running do
  if not running then break end
 
  local core=gui.core
- local rate=frame_rate(core)
+ local rate=frame_rate(core,gui.prefs)
  if core~=scheduled_core or rate~=scheduled_rate then
   scheduled_core,scheduled_rate=core,rate
   next_frame_deadline=loop_start
@@ -54,27 +53,22 @@ while running do
 
  core=gui.core
  if core then
-  rate=frame_rate(core)
-  if core~=scheduled_core or rate~=scheduled_rate then
-   scheduled_core,scheduled_rate=core,rate
-   next_frame_deadline=loop_start
-  end
-
-  -- Advance the deadline by the exact region-specific frame period. Do not
-  -- add a fixed delay after emulation: that would slow the game by the time
-  -- spent executing the CPU/PPU and drawing the frame.
-  next_frame_deadline=next_frame_deadline+(1/rate)
-  local remaining=next_frame_deadline-now()
-  if remaining>=0.001 then
-   platform.sdl.SDL_Delay(math.max(1,math.floor(remaining*1000)))
-  end
-
-  -- If rendering falls several frames behind, discard accumulated wall-clock
-  -- debt rather than entering a long catch-up spiral. No emulated frames are
-  -- skipped; the core continues at full speed until it catches up.
-  local after_wait=now()
-  if after_wait-next_frame_deadline>(4/rate) then
-   next_frame_deadline=after_wait
+  rate=frame_rate(core,gui.prefs.fps_limit)
+  if rate then
+   if core~=scheduled_core or rate~=scheduled_rate then
+    scheduled_core,scheduled_rate=core,rate
+    next_frame_deadline=loop_start
+   end
+   -- Pace to the lower of the NES region rate and the user FPS ceiling.
+   next_frame_deadline=next_frame_deadline+(1/rate)
+   local remaining=next_frame_deadline-now()
+   if remaining>=0.001 then
+    platform.sdl.SDL_Delay(math.max(1,math.floor(remaining*1000)))
+   end
+   local after_wait=now()
+   if after_wait-next_frame_deadline>(4/rate) then next_frame_deadline=after_wait end
+  else
+   scheduled_core,scheduled_rate,next_frame_deadline=core,nil,nil
   end
  else
   scheduled_core,scheduled_rate,next_frame_deadline=nil,nil,nil
