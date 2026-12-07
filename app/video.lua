@@ -272,7 +272,7 @@ end
 function M:draw_frame()
  if not self.game_window then return false end
  local s=self.platform.sdl
- if self.backend=="software" or self.backend=="vulkan" then
+ if self.backend=="software" or self.backend=="vulkan" or self.backend=="d3d11" then
   s.SDL_SetRenderDrawColor(self.game_renderer,0,0,0,255); s.SDL_RenderClear(self.game_renderer)
   if self.frame_texture then
    local w,h=ffi.new("int[1]"),ffi.new("int[1]"); s.SDL_GetWindowSize(self.game_window,w,h)
