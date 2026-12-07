@@ -19,8 +19,8 @@ binding opens a separate visual expression editor with live 0–1 keyboard/mouse
 and NOT/AND/XOR/OR operators. Selecting a raw supported cartridge
 and pressing Play (or double-clicking its library row) now constructs the NES
 core, resets the CPU/PPU/mapper, advances one emulated frame per frontend tick,
-and presents the PPU's 256x240 output through the selected SDL software/OpenGL
-renderer. The current launch path supports raw iNES cartridges and NES 2.0 cartridges
+and presents the PPU's 256x240 output through the selected SDL software,
+Vulkan, or OpenGL renderer. The current launch path supports raw iNES cartridges and NES 2.0 cartridges
 using implemented mappers. NTSC, PAL and Dendy timing profiles are selected
 from the cartridge header before CPU/APU/PPU construction; NES 2.0 multi-region
 images default to NTSC unless the caller supplies `opts.region = "PAL"`,
