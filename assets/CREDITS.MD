@@ -10,7 +10,7 @@ Dolphin-inspired desktop interface and a standalone Windows runtime.
 
 ## Build Information
 
-**Build 21 - v0.1.1.0**
+**Build 23 - v0.1.2.0 (Stable)**
 A build number only goes up every official compiled release.
 It may silently go up during major commits.
 
@@ -21,7 +21,7 @@ with Palette color patches. Audio may still be buggy and graphics will be
 glitchy on major complicated titles like Super Mario Bros. 3, however
 more basic games like Tetris and Super Mario Bros. 1 will run okay.
 
-Vulkan & DirectX 11, OpenAL Audio will all come in a future version.
+OpenAL audio support is planned for a future version.
 
 ---
 

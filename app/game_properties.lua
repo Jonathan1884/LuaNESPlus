@@ -6,7 +6,16 @@ local FileDialog=require("app.file_dialog")
 local Profiles=require("app.game_profiles")
 local Metadata=require("app.rom_metadata")
 local M={}; M.__index=M
-local PRESETS={"controllerpixel.png","famicom.png","gb.png","gb2.png","mario.png","mario3.png","nes.png","nescontroller.png","zeldanes.png"}
+local function scan_presets()
+ local names=FS.list("assets/banners")
+ local out={}
+ for _,name in ipairs(names) do
+  local lower=name:lower()
+  if lower:match("%.png$") and not lower:match("^custom_") then out[#out+1]=name end
+ end
+ table.sort(out,function(a,b) return a:lower()<b:lower() end)
+ return out
+end
 local C={bg={250,251,252},white={255,255,255},ink={35,39,46},muted={105,112,122},line={218,222,228},blue={49,105,170},soft={230,239,249},sidebar={243,245,247},red={175,65,65}}
 local function inside(x,y,rx,ry,rw,rh) return x>=rx and x<=rx+rw and y>=ry and y<=ry+rh end
 local function utf8_pop(s)
@@ -17,7 +26,7 @@ end
 function M.new(platform,game,profile,on_save,on_close)
  local self=setmetatable({p=platform,game=game,profile=profile or Profiles.load(game),tab="Title",editing=false,
   title=(profile and profile.title_mode=="manual" and profile.title) or game.title or game.auto_title or "",
-  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil,pending_delete=nil,pending_created=nil},M)
+  status="",on_save=on_save,on_close=on_close,images={},window=nil,renderer=nil,id=nil,pending_delete=nil,pending_created=nil,presets=scan_presets(),preset_scroll=0},M)
  local win=platform.sdl.SDL_CreateWindow("Game Properties — "..tostring(game.title),760,620,0x20)
  if win==nil then return nil,"Could not create Game Properties window: "..tostring(platform.sdl.SDL_GetError()) end
  local renderer=platform.sdl.SDL_CreateRenderer(win,"software")
@@ -106,16 +115,32 @@ function M:draw()
  elseif self.tab=="Banner" then
   self:text("Choose a game banner",204,76,C.ink)
   self:button(204,105,160,34,"Automatic",self.profile.banner=="auto" or self.profile.banner==nil)
-  for i,name in ipairs(PRESETS) do
-   local col=(i-1)%3; local row=math.floor((i-1)/3)
-   local x,y=204+col*170,150+row*126
-   local selected=self.profile.banner==name
-   self:rect(x,y,156,116,selected and C.soft or C.white)
-   self:image("assets/banners/"..name,x+34,y+5,88,88)
-   self:text(name:gsub("%.png$",""),x+8,y+96,C.ink)
+  local visible_rows=3
+  local total_rows=math.ceil(#self.presets/3)
+  local max_scroll=math.max(0,total_rows-visible_rows)
+  self.preset_scroll=math.max(0,math.min(self.preset_scroll,max_scroll))
+  self:button(544,105,78,34,"▲ Up",false)
+  self:button(630,105,84,34,"▼ Down",false)
+  for i=1,#self.presets do
+   local row=math.floor((i-1)/3)
+   if row>=self.preset_scroll and row<self.preset_scroll+visible_rows then
+    local col=(i-1)%3
+    local name=self.presets[i]
+    local x,y=204+col*170,150+(row-self.preset_scroll)*126
+    local selected=self.profile.banner==name
+    self:rect(x,y,156,116,selected and C.soft or C.white)
+    self:image("assets/banners/"..name,x+34,y+5,88,88)
+    self:text(name:gsub("%.png$",""),x+8,y+96,C.ink)
+   end
+  end
+  if total_rows>visible_rows then
+   self:rect(706,150,4,378,C.line)
+   local thumb_h=math.max(30,378*visible_rows/total_rows)
+   local thumb_y=150+(378-thumb_h)*(self.preset_scroll/max_scroll)
+   self:rect(706,thumb_y,4,thumb_h,C.blue)
   end
   self:button(544,528,170,30,"Choose custom PNG",self.profile.banner=="custom")
-  self:text(self.profile.banner=="custom" and "Custom image selected" or "Presets are 200 × 200 pixels",204,532,C.muted)
+  self:text(self.profile.banner=="custom" and "Custom image selected" or "Custom images can be any square PNG resolution",204,532,C.muted)
  elseif self.tab=="Region" then
   self:text("Emulation region",204,92,C.ink)
   self:text("Automatic uses the region detected from the ROM header/database.",204,126,C.muted)
@@ -134,7 +159,7 @@ function M:draw()
  self.p.sdl.SDL_RenderPresent(self.renderer)
 end
 function M:choose_custom_banner()
- local path,err=FileDialog.choose(nil,"Choose a 200 × 200 PNG banner","PNG image","*.png","png")
+ local path,err=FileDialog.choose(nil,"Choose a square PNG banner","PNG image","*.png","png")
  if not path then if err~="cancelled" then self.status=tostring(err or "No image selected") end; return end
  if not path:lower():match("%.png$") then self.status="Choose a PNG image."; return end
  if not self.p.image then self.status="SDL3_image is required to load custom PNG banners."; return end
@@ -142,7 +167,9 @@ function M:choose_custom_banner()
  if test==nil then self.status="The selected PNG could not be decoded."; return end
  local w,h=ffi.new("float[1]"),ffi.new("float[1]")
  self.p.sdl.SDL_GetTextureSize(test,w,h); self.p.sdl.SDL_DestroyTexture(test)
- if tonumber(w[0])~=200 or tonumber(h[0])~=200 then self.status="Banner must be exactly 200 × 200 pixels."; return end
+ local width,height=tonumber(w[0]),tonumber(h[0])
+ if width~=height then self.status="Banner must be square (width and height must match)."; return end
+ local low_resolution=width<=64
  local bytes,read_error=FS.read_file(path)
  if not bytes then self.status="Could not read custom banner: "..tostring(read_error); return end
  local hash=Metadata.crc32(bytes)
@@ -155,7 +182,11 @@ function M:choose_custom_banner()
  if previous~=target then self.pending_created=target end
  self.profile.banner="custom"; self.profile.custom_banner=target
  if previous and previous~=target and previous:match("^assets/banners/custom_[%x]+_[%x]+%.png$") then self.pending_delete=previous end
- self.status="Custom banner copied to assets/banners."
+ if low_resolution then
+  self.status="Warning: "..width.." × "..height.." is 64 × 64 or smaller. The banner is accepted, but may look blurry."
+ else
+  self.status="Custom banner copied ("..width.." × "..height.."); it will be scaled to the preset display size."
+ end
 end
 function M:save()
  if self.profile.title_mode=="manual" then
@@ -173,10 +204,15 @@ function M:save()
 end
 function M:handle(e)
  if not self.window then return end
+ if e.type=="mouse_wheel" and self.tab=="Banner" then
+  local total_rows=math.ceil(#self.presets/3)
+  self.preset_scroll=math.max(0,math.min(math.max(0,total_rows-3),self.preset_scroll-math.floor(tonumber(e.y) or 0)))
+  return
+ end
  if e.type=="mouse_down" then
   local x,y=e.x,e.y
   if inside(x,y,0,78,176,42) then self.tab="Title"
-  elseif inside(x,y,0,132,176,42) then self.tab="Banner"
+  elseif inside(x,y,0,132,176,42) then self.tab="Banner"; self.presets=scan_presets(); self.preset_scroll=0
   elseif inside(x,y,0,186,176,42) then self.tab="Region"
   elseif inside(x,y,204,174,260,42) and self.tab=="Title" then
    self.profile.title_mode="auto"; self.title=self.game.auto_title or self.game.title; self.editing=false
@@ -186,14 +222,21 @@ function M:handle(e)
   elseif self.tab=="Banner" and inside(x,y,204,105,160,34) then
    if self.profile.custom_banner then self.pending_delete=self.profile.custom_banner end
    self.profile.banner="auto"; self.profile.custom_banner=nil
-  elseif self.tab=="Banner" and y>=150 and y<528 and x>=204 and x<714 then
-   local col=math.floor((x-204)/170); local row=math.floor((y-150)/126)
+  elseif self.tab=="Banner" and inside(x,y,544,105,78,34) then
+   self.preset_scroll=math.max(0,self.preset_scroll-1)
+  elseif self.tab=="Banner" and inside(x,y,630,105,84,34) then
+   local total_rows=math.ceil(#self.presets/3)
+   self.preset_scroll=math.min(math.max(0,total_rows-3),self.preset_scroll+1)
+  elseif self.tab=="Banner" and y>=150 and y<528 and x>=204 and x<702 then
+   local col=math.floor((x-204)/170); local row=math.floor((y-150)/126)+self.preset_scroll
    local index=row*3+col+1
-   if PRESETS[index] then
+   local name=self.presets[index]
+   if name then
     if self.profile.custom_banner then self.pending_delete=self.profile.custom_banner; self.profile.custom_banner=nil end
-    self.profile.banner=PRESETS[index]
+    self.profile.banner=name
    end
   elseif self.tab=="Banner" and inside(x,y,544,528,170,30) then self:choose_custom_banner()
+
   elseif self.tab=="Region" and x>=204 and x<=634 then
    local index=math.floor((y-178)/66)+1
    local options={"Auto","NTSC","PAL","Dendy"}
