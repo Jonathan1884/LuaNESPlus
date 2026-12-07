@@ -16,12 +16,9 @@ It may silently go up during major commits.
 
 Released: December 6, 2026
 
-Build 21 (v0.1.1.0 Stable) adds major APU, PPU and CPU improvements along 
-with Palette color patches. Audio may still be buggy and graphics will be
-glitchy on major complicated titles like Super Mario Bros. 3, however
-more basic games like Tetris and Super Mario Bros. 1 will run okay.
-
-OpenAL audio support is planned for a future version.
+Build 23 (v0.2.0.0 Stable) adds a lot of menu changes and updates,
+aswell as OpenAL, Vulkan, and DirectX 11 being added fully into
+the emulator. As well as adding banners via right clicking.
 
 ---
 
