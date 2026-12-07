@@ -569,6 +569,7 @@ function Gui:draw_fps_manual_warning()
  self:button(x+300,y+238,116,36,"Cancel",function()
   self.fps_manual_warning=false
  end,false,true)
+ self.hits[#self.hits].fps_modal=true
  self:button(x+428,y+238,122,36,"Confirm",function()
   self.fps_manual_warning=false
   self.prefs.fps_limit_auto=false
@@ -576,6 +577,7 @@ function Gui:draw_fps_manual_warning()
   self:save()
   self.status="Manual FPS limit enabled. Check game timing if gameplay speed seems unusual."
  end,true)
+ self.hits[#self.hits].fps_modal=true
 end
 function Gui:draw_jit_cache_warning()
  local value=self.jit_cache_warning
@@ -727,7 +729,17 @@ function Gui:handle(e)
   end
   return true
  end
- if e.type=="mouse_down" then
+ if e.type=="mouse_down" and self.fps_manual_warning then
+  self.mouse_down=true
+  for i=#self.hits,1,-1 do
+   local h=self.hits[i]
+   if h.fps_modal and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+    h.fn(e)
+    break
+   end
+  end
+  return true
+ elseif e.type=="mouse_down" then
   self.mouse_down=true
   for i=#self.hits,1,-1 do
    local h=self.hits[i]
