@@ -185,7 +185,7 @@ end
 function M.new(platform,options)
  options=options or {}
  local backend=options.backend or "software"
- if backend~="software" and backend~="vulkan" and backend~="opengl_21" and backend~="opengl_33" and backend~="opengl_46" then
+ if backend~="software" and backend~="vulkan" and backend~="d3d11" and backend~="opengl_21" and backend~="opengl_33" and backend~="opengl_46" then
   return nil,"Unsupported video backend: "..tostring(backend)
  end
  local self=setmetatable({platform=platform,backend=backend,frame_texture=nil,frame_w=0,frame_h=0,
@@ -198,14 +198,14 @@ end
 function M:ensure_window()
  if self.game_window then return true end
  local s=self.platform.sdl
- if self.backend=="software" or self.backend=="vulkan" then
+ if self.backend=="software" or self.backend=="vulkan" or self.backend=="d3d11" then
   local flags=C.SDL_WINDOW_RESIZABLE+(self.backend=="vulkan" and C.SDL_WINDOW_VULKAN or 0)
   local w=s.SDL_CreateWindow("LuaNESPlus — Game",768,720,flags)
   if w==nil then return nil,"Game window: "..err(s) end
   self.game_window=w; self.game_window_id=tonumber(s.SDL_GetWindowID(w))
-  local driver=self.backend=="vulkan" and "vulkan" or "software"
+  local driver=self.backend=="vulkan" and "vulkan" or (self.backend=="d3d11" and "direct3d11" or "software")
   self.game_renderer=s.SDL_CreateRenderer(w,driver)
-  if self.game_renderer==nil then s.SDL_DestroyWindow(w); self.game_window=nil; self.game_window_id=nil; return nil,(self.backend=="vulkan" and "Vulkan" or "Software").." renderer unavailable: "..err(s) end
+  if self.game_renderer==nil then s.SDL_DestroyWindow(w); self.game_window=nil; self.game_window_id=nil; return nil,(self.backend=="vulkan" and "Vulkan" or (self.backend=="d3d11" and "Direct3D 11" or "Software")).." renderer unavailable: "..err(s) end
  else
   local major,minor,profile=2,1,C.SDL_GL_CONTEXT_PROFILE_COMPATIBILITY
   if self.backend=="opengl_33" then major,minor,profile=3,3,C.SDL_GL_CONTEXT_PROFILE_CORE end
@@ -252,7 +252,7 @@ function M:upload_indexed(pixels,width,height,palette)
   dst[b]=pal[a]; dst[b+1]=pal[a+1]; dst[b+2]=pal[a+2]; dst[b+3]=255
  end
  self.frame_w,self.frame_h=width,height
- if self.backend=="software" or self.backend=="vulkan" then
+ if self.backend=="software" or self.backend=="vulkan" or self.backend=="d3d11" then
   local s=self.platform.sdl
   if not self.frame_texture then
    self.frame_texture=s.SDL_CreateTexture(self.game_renderer,0x16762004,1,width,height)
