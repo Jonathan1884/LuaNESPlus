@@ -115,7 +115,6 @@ function M:draw()
  elseif self.tab=="Banner" then
   self:text("Choose a game banner",204,76,C.ink)
   self:button(204,105,160,34,"Automatic",self.profile.banner=="auto" or self.profile.banner==nil)
-  self.presets=scan_presets()
   local visible_rows=3
   local total_rows=math.ceil(#self.presets/3)
   local max_scroll=math.max(0,total_rows-visible_rows)
@@ -213,7 +212,7 @@ function M:handle(e)
  if e.type=="mouse_down" then
   local x,y=e.x,e.y
   if inside(x,y,0,78,176,42) then self.tab="Title"
-  elseif inside(x,y,0,132,176,42) then self.tab="Banner"
+  elseif inside(x,y,0,132,176,42) then self.tab="Banner"; self.presets=scan_presets(); self.preset_scroll=0
   elseif inside(x,y,0,186,176,42) then self.tab="Region"
   elseif inside(x,y,204,174,260,42) and self.tab=="Title" then
    self.profile.title_mode="auto"; self.title=self.game.auto_title or self.game.title; self.editing=false
