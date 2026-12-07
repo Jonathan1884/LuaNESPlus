@@ -1,0 +1,8 @@
+local UI=require("app.ui_state")
+assert(UI.validate({fps_limit=0}).fps_limit==0,"zero disables FPS limiting")
+assert(UI.validate({fps_limit=60}).fps_limit==60,"normal FPS limit is retained")
+assert(UI.validate({fps_limit=144}).fps_limit==144,"high FPS limit is retained")
+assert(UI.validate({fps_limit=2000}).fps_limit==1000,"FPS limit is clamped to 1000")
+assert(UI.validate({fps_limit=-10}).fps_limit==0,"negative FPS limit is clamped to zero")
+assert(UI.validate({fps_limit=59.5}).fps_limit==60,"fractional FPS limit falls back to default")
+print("FPS limit validation tests passed.")
