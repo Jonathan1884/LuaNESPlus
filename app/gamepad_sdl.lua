@@ -1,18 +1,19 @@
 -- SDL3 Gamepad API. SDL maps supported Xbox, Switch Pro, USB and Bluetooth pads
 -- to a standardized button/axis layout when the OS exposes them as gamepads.
 local ffi=require("ffi")
+local Axis=require("app.gamepad_axis")
 local M={}; local declared=false
 local function declare()
  if declared then return end
  ffi.cdef[[
- typedef int SDL_JoystickID; typedef struct SDL_Gamepad SDL_Gamepad;
+ typedef int SDL_JoystickID; typedef struct SDL_Gamepad SDL_Gamepad; typedef short SDL_Sint16;
  SDL_JoystickID *SDL_GetGamepads(int *count);
  SDL_Gamepad *SDL_OpenGamepad(SDL_JoystickID instance_id);
  void SDL_CloseGamepad(SDL_Gamepad *gamepad);
  const char *SDL_GetGamepadName(SDL_Gamepad *gamepad);
  bool SDL_GamepadConnected(SDL_Gamepad *gamepad);
  bool SDL_GetGamepadButton(SDL_Gamepad *gamepad,int button);
- int SDL_GetGamepadAxis(SDL_Gamepad *gamepad,int axis);
+ SDL_Sint16 SDL_GetGamepadAxis(SDL_Gamepad *gamepad,int axis);
  void SDL_free(void *mem);
  ]]
  declared=true
@@ -38,10 +39,10 @@ function M:poll()
  -- SDL gamepad axes: left X/Y, right X/Y, left/right triggers.
  -- Normalize sticks to [-1,1] and triggers to [0,1].
  local axes={
-  left_x=raw[0]/32767,left_y=raw[1]/32767,
-  right_x=raw[2]/32767,right_y=raw[3]/32767,
-  left_trigger=math.max(0,raw[4]/32767),
-  right_trigger=math.max(0,raw[5]/32767)
+  left_x=Axis.stick(raw[0]),left_y=Axis.stick(raw[1]),
+  right_x=Axis.stick(raw[2]),right_y=Axis.stick(raw[3]),
+  left_trigger=Axis.trigger(raw[4]),
+  right_trigger=Axis.trigger(raw[5])
  }
  for k,v in pairs(axes) do axes[k]=math.max(-1,math.min(1,v)) end
  local deadzone=0.35

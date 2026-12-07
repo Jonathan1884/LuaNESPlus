@@ -32,7 +32,7 @@ Install:
 4. **PowerShell 5.1 or later**.
 5. **32-bit SDL3 runtime**, **32-bit SDL_ttf 3.x runtime**, and
    **32-bit SDL_image 3.x runtime** from official SDL releases. Use matching
-   SDL3, SDL_ttf, and SDL_image release versions.
+   SDL3, SDL_ttf, and SDL_image release versions. For Vulkan and Direct3D 11, use an SDL3 build with the corresponding renderer drivers enabled; Vulkan also requires a working Vulkan-capable GPU driver / Vulkan loader.
 6. Font files listed in assets/fonts/README.md. At minimum,
    NotoSans-Regular.ttf is required by the current UI. Add the CJK and Arabic
    fallback files for full language coverage.
@@ -181,6 +181,10 @@ The controller selector routes input to exactly one selected backend:
   runtime fallback.
 - Keyboard + Mouse disables controller polling.
 
+SDL Gamepad axes are read using the SDL signed 16-bit `Sint16` ABI. Stick axes normalize asymmetrically across -32768..32767 to -1..1; trigger axes clamp their documented 0..32767 range to 0..1, so untouched or negative idle noise cannot appear as a fully pressed trigger.
+
+The Graphics settings page includes a manually typed FPS limit from 0 to 1000; zero disables the cap, and nonzero values cap the emulator to the lower of the selected limit and the cartridge region frame rate.
+
 The separate expression editor exposes live normalized axis and trigger values.
 On the Controller page, click a NES binding and then press a button or move a
 stick / trigger. Analog capture selects the first axis direction to cross
@@ -205,6 +209,8 @@ Implemented game-output backends:
 - `opengl_21`: OpenGL 2.1 compatibility context and GLSL 1.20 shaders.
 - `opengl_33`: OpenGL 3.3 core context and GLSL 3.30 shaders.
 - `opengl_46`: OpenGL 4.6 core context and GLSL 4.60 shaders.
+- `vulkan`: SDL3 Vulkan renderer, using SDL textures and the same indexed-frame upload path as software rendering. It is only available when the SDL3 runtime was built with the Vulkan renderer driver and a working Vulkan loader / GPU driver is installed.
+- `d3d11`: SDL3 Direct3D 11 renderer driver, using the same SDL texture upload and aspect-ratio-preserving presentation path. It requires an SDL3 runtime built with Direct3D 11 support.
 
 The OpenGL paths create a separate OpenGL game window, compile/link their
 shader programs, upload the RGBA frame texture, and draw a textured quad.
@@ -217,6 +223,4 @@ The frontend adapter in `app/emulator.lua` now advances `NES:run_once()`,
 compacts the PPU's RGB framebuffer into palette-index bytes, and calls
 `platform:present_indexed_frame(pixel_bytes, width, height, palette)` once per
 emulated frame. The standalone loop polls keyboard/gamepad input and advances
-the active core. Vulkan and Direct3D remain unimplemented. No Windows x86
-runtime test or hardware compatibility test has been performed for these
-renderer paths.
+the active core. Vulkan and Direct3D 11 use SDL3 renderer drivers; Direct3D 9.0b/9.0c is not implemented yet. No Windows x86 runtime or hardware compatibility test has been performed for the Vulkan or Direct3D 11 paths.
