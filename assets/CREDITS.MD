@@ -10,7 +10,7 @@ Dolphin-inspired desktop interface and a standalone Windows runtime.
 
 ## Build Information
 
-**Build 23 - v0.1.2.0 (Stable)**
+**Build 23 - v0.2.0.0 (Stable)**
 A build number only goes up every official compiled release.
 It may silently go up during major commits.
 
