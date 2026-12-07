@@ -53,7 +53,7 @@ while running do
 
  core=gui.core
  if core then
-  rate=frame_rate(core,gui.prefs.fps_limit)
+  rate=frame_rate(core,gui.prefs)
   if rate then
    if core~=scheduled_core or rate~=scheduled_rate then
     scheduled_core,scheduled_rate=core,rate
