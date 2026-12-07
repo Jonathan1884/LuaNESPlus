@@ -4,6 +4,7 @@ package.path="./?.lua;./?/init.lua;"..package.path
 local Paths=require("app.paths")
 local Sdl=require("app.sdl3")
 local Gui=require("app.gui")
+local FpsLimit=require("app.fps_limit")
 local settings_path,err=Paths.get_settings_path()
 if not settings_path then io.stderr:write("LuaNESPlus: "..tostring(err).."\n"); os.exit(1) end
 local platform,platform_err=Sdl.new()
@@ -25,11 +26,8 @@ end
 local function now()
  return tonumber(platform.sdl.SDL_GetPerformanceCounter())/performance_frequency
 end
-local function frame_rate(core,limit)
- local rate=core and core.nes and core.nes.timing and core.nes.timing.frame_rate_hz
- if type(rate)~="number" or rate<=0 then rate=60 end
- if type(limit)=="number" and limit>0 then return math.min(rate,limit) end
- return nil -- zero means uncapped; the emulator runs as fast as the host permits.
+local function frame_rate(core,prefs)
+ return FpsLimit.frame_rate(core,prefs)
 end
 
 local running=true
@@ -44,7 +42,7 @@ while running do
  if not running then break end
 
  local core=gui.core
- local rate=frame_rate(core,gui.prefs.fps_limit)
+ local rate=frame_rate(core,gui.prefs)
  if core~=scheduled_core or rate~=scheduled_rate then
   scheduled_core,scheduled_rate=core,rate
   next_frame_deadline=loop_start
