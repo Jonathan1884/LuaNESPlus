@@ -205,6 +205,11 @@ function M:save()
 end
 function M:handle(e)
  if not self.window then return end
+ if e.type=="mouse_wheel" and self.tab=="Banner" then
+  local total_rows=math.ceil(#self.presets/3)
+  self.preset_scroll=math.max(0,math.min(math.max(0,total_rows-3),self.preset_scroll-math.floor(tonumber(e.y) or 0)))
+  return
+ end
  if e.type=="mouse_down" then
   local x,y=e.x,e.y
   if inside(x,y,0,78,176,42) then self.tab="Title"
@@ -232,9 +237,7 @@ function M:handle(e)
     self.profile.banner=name
    end
   elseif self.tab=="Banner" and inside(x,y,544,528,170,30) then self:choose_custom_banner()
-  elseif e.type=="mouse_wheel" and self.tab=="Banner" then
-   local total_rows=math.ceil(#self.presets/3)
-   self.preset_scroll=math.max(0,math.min(math.max(0,total_rows-3),self.preset_scroll-math.floor(tonumber(e.y) or 0)))
+
   elseif self.tab=="Region" and x>=204 and x<=634 then
    local index=math.floor((y-178)/66)+1
    local options={"Auto","NTSC","PAL","Dendy"}
