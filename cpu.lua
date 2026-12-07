@@ -1423,6 +1423,13 @@ function CPU:_run_once()
     local operation = operationData[1]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
 
+    -- OAM DMA requests are latched by writes to $4014 and begin only after
+    -- the current instruction has completed. This is essential for RMW
+    -- instructions, which write the old value and then the incremented value.
+    if self.ppu and self.ppu.run_pending_oam_dma then
+        self.ppu:run_pending_oam_dma()
+    end
+
     self._pc = band(self._pc, 0xffff)
     self._bus_cycle_clock = nil
 end
@@ -1447,6 +1454,9 @@ function CPU:_run_once_dbg()
     local operationData = DISPATCH[self.opcode]
     local operation = operationData[1]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
+    if self.ppu and self.ppu.run_pending_oam_dma then
+        self.ppu:run_pending_oam_dma()
+    end
     self._pc = band(self._pc, 0xffff)
     --self[operationData[1]](self, operationData[2], operationData[3], operationData[4])
 end

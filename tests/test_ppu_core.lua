@@ -254,6 +254,60 @@ local sprite_zero_inside = make_ppu({
 sprite_zero_inside:batch_render_eight_pixels_sp()
 eq(sprite_zero_inside.sp_zero_hit, true, "sprite 0 can hit at x=254")
 
+-- Rendering-disabled dots must not clear or clock stale BG shift-register data.
+local stale_bg_pixels = {}
+for i = 1, 16 do stale_bg_pixels[i] = i end
+local forced_blank_shifters = make_ppu({
+    hclk = 0,
+    scroll_addr_0_4 = 0,
+    scroll_addr_5_14 = 0x2000,
+    output_color = { [1] = "backdrop" },
+    output_pixels = {},
+    output_pixels_size = 0,
+    bg_pixels = stale_bg_pixels,
+    bg_pixels_idx = 0
+})
+forced_blank_shifters:render_pixel()
+for i = 1, 16 do
+    eq(forced_blank_shifters.bg_pixels[i], i,
+        "forced blank leaves background shift-register byte " .. i .. " unchanged")
+end
+
+-- Both disabled must clear stale layer-enable state; sprite-only rendering
+-- still clocks the background fetch/shift pipeline, and BG-only rendering
+-- still runs sprite evaluation.
+local disabled_flags = make_ppu({
+    any_show = false, bg_show = false, sp_show = false,
+    bg_enabled = true, sp_enabled = true, sp_visible = true,
+    batch_render_eight_pixels_bg = function() end,
+    batch_render_eight_pixels_sp = function() end
+})
+disabled_flags:update_enabled_flags()
+eq(disabled_flags.bg_enabled, false, "both layers disabled clears BG enable")
+eq(disabled_flags.sp_enabled, false, "both layers disabled clears sprite enable")
+eq(disabled_flags.sp_active, false, "both layers disabled clears sprite active")
+
+local sprite_only = make_ppu({
+    any_show = true, bg_show = false, sp_show = true,
+    bg_enabled = false, sp_enabled = false, sp_visible = false,
+    bg_pixels = UTILS.fill({}, 0, 16), bg_pixels_idx = 0,
+    scroll_xfine = 0, bg_pattern_lut = { [0] = { [0] = 1 } }, bg_pattern = 0,
+    batch_render_eight_pixels_bg = function() end,
+    batch_render_eight_pixels_sp = function() end
+})
+sprite_only:update_enabled_flags()
+eq(sprite_only.sp_enabled, true, "sprite-only mode enables sprite rendering")
+sprite_only:load_tiles()
+eq(sprite_only:index_bg_pxs(1), 1, "sprite-only mode still loads BG shift-register data")
+
+local sprite_evaluations = 0
+local bg_only = make_ppu({
+    any_show = true, bg_show = true, sp_show = false,
+    evaluate_sprites_odd_phase = function() sprite_evaluations = sprite_evaluations + 1 end
+})
+bg_only:evaluate_sprites_odd()
+eq(sprite_evaluations, 1, "BG-only mode still performs sprite evaluation")
+
 -- Nametable writes must still work when the mapper has disabled LUT tracking.
 local nametable_ppu = make_ppu({
     update = function() end,
