@@ -109,6 +109,8 @@ local dma_ppu = setmetatable({
     scanline = 240
 }, PPU._mt)
 dma_ppu:poke_4014(0x4014, 0x02)
+eq(dma_reads, 0, "OAM DMA is deferred until the instruction ends")
+assert(dma_ppu:run_pending_oam_dma(), "pending OAM DMA should execute")
 eq(dma_reads, 256, "OAM DMA reads all 256 source bytes through CPU bus")
 eq(dma_cpu.clk, CPU.CLK[1] * 513, "even-cycle OAM DMA consumes 513 CPU cycles")
 eq(dma_ppu.sp_ram[1], 0x00, "OAM DMA copies first byte")
