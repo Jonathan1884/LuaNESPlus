@@ -1,6 +1,7 @@
 -- SDL3 Gamepad API. SDL maps supported Xbox, Switch Pro, USB and Bluetooth pads
 -- to a standardized button/axis layout when the OS exposes them as gamepads.
 local ffi=require("ffi")
+local Axis=require("app.gamepad_axis")
 local M={}; local declared=false
 local function declare()
  if declared then return end
@@ -35,15 +36,13 @@ function M:poll()
  local names={"south","east","west","north","back","guide","start","left-stick","right-stick","left-shoulder","right-shoulder","dpad-up","dpad-down","dpad-left","dpad-right"}
  local buttons={}; for i,n in ipairs(names) do buttons[n]=self.sdl.SDL_GetGamepadButton(d.handle,i-1) end
  local raw={}; for i=0,5 do raw[i]=tonumber(self.sdl.SDL_GetGamepadAxis(d.handle,i)) end
- local function stick(v) return v<0 and v/32768 or v/32767 end
- local function trigger(v) return math.max(0,math.min(1,v/32767)) end
  -- SDL gamepad axes: left X/Y, right X/Y, left/right triggers.
  -- Normalize sticks to [-1,1] and triggers to [0,1].
  local axes={
-  left_x=stick(raw[0]),left_y=stick(raw[1]),
-  right_x=stick(raw[2]),right_y=stick(raw[3]),
-  left_trigger=trigger(raw[4]),
-  right_trigger=trigger(raw[5])
+  left_x=Axis.stick(raw[0]),left_y=Axis.stick(raw[1]),
+  right_x=Axis.stick(raw[2]),right_y=Axis.stick(raw[3]),
+  left_trigger=Axis.trigger(raw[4]),
+  right_trigger=Axis.trigger(raw[5])
  }
  for k,v in pairs(axes) do axes[k]=math.max(-1,math.min(1,v)) end
  local deadzone=0.35
