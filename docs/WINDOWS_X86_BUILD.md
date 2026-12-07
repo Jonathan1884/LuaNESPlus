@@ -222,6 +222,6 @@ The frontend adapter in `app/emulator.lua` now advances `NES:run_once()`,
 compacts the PPU's RGB framebuffer into palette-index bytes, and calls
 `platform:present_indexed_frame(pixel_bytes, width, height, palette)` once per
 emulated frame. The standalone loop polls keyboard/gamepad input and advances
-the active core. Vulkan and Direct3D remain unimplemented. No Windows x86
-runtime test or hardware compatibility test has been performed for these
-renderer paths.
+the active core. Vulkan is implemented through SDL3's Vulkan renderer driver;
+Direct3D 9 and Direct3D 11 are not implemented yet. No Windows x86 runtime
+or hardware compatibility test has been performed for the Vulkan path.
