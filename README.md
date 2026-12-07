@@ -51,6 +51,8 @@ The controller selector routes input to one selected adapter:
 - **XInput** calls the Windows XInput API directly (XInput 1.4, 1.3, or 9.1.0).
 - **Keyboard + Mouse** disables controller polling.
 
+SDL axis reads use the SDL `Sint16` return type and normalize centered sticks to -1..1 and triggers to 0..1; an untouched trigger maps to zero. The SDL Vulkan renderer is available when the bundled SDL3 build includes its Vulkan renderer driver and the system has a working Vulkan loader/GPU driver. The Graphics settings page also exposes a numeric FPS ceiling (0 disables the cap); the effective rate never exceeds the NES region timing.
+
 The separate mapping editor shows normalized analog values. In the Controller
 configuration page, click a NES binding to begin capture: press a button, move
 a stick, or squeeze a trigger. The first axis direction to cross **strictly
