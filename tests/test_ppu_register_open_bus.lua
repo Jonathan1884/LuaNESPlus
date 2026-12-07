@@ -86,6 +86,7 @@ eq(oam_updates, 1, "OAMDATA read synchronizes PPU")
 -- OAM DMA must perform real source-page reads instead of a direct RAM
 -- copy, so mapped I/O pages and the CPU data bus observe all 256 reads.
 local dma_reads = 0
+local dma_first_address
 local dma_cpu = {
     clk = 0,
     clk_total = 0,
@@ -96,6 +97,7 @@ local dma_cpu = {
     steal_clocks = function(self, clocks) self.clk = self.clk + clocks end,
     fetch = function(_, addr)
         dma_reads = dma_reads + 1
+        if not dma_first_address then dma_first_address = addr end
         return bit.band(addr, 0xff)
     end
 }
@@ -108,10 +110,12 @@ local dma_ppu = setmetatable({
     any_show = false,
     scanline = 240
 }, PPU._mt)
-dma_ppu:poke_4014(0x4014, 0x02)
-eq(dma_reads, 0, "OAM DMA is deferred until the instruction ends")
+dma_ppu:poke_4014(0x4014, 0x05)
+dma_ppu:poke_4014(0x4014, 0x06)
+eq(dma_reads, 0, "RMW writes to $4014 defer OAM DMA until instruction end")
 assert(dma_ppu:run_pending_oam_dma(), "pending OAM DMA should execute")
-eq(dma_reads, 256, "OAM DMA reads all 256 source bytes through CPU bus")
+eq(dma_reads, 256, "two $4014 writes trigger only one 256-byte DMA")
+eq(dma_first_address, 0x0600, "OAM DMA uses the second $4014 write as page number")
 eq(dma_cpu.clk, CPU.CLK[1] * 513, "even-cycle OAM DMA consumes 513 CPU cycles")
 eq(dma_ppu.sp_ram[1], 0x00, "OAM DMA copies first byte")
 eq(dma_ppu.sp_ram[256], 0xff, "OAM DMA copies last byte")
