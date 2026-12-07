@@ -828,21 +828,14 @@ function PPU:peek_2004(_addr)
     -- including OAMDATA reads during blanking.
     self:update(RP2C02_CC)
     self:update_io_latch()
-    if self.any_show and self.scanline >= 0 and self.scanline < 240 then
-        -- During visible rendering the OAM bus is not continuously connected
-        -- to primary OAM. Secondary-OAM clear drives $FF on dots 1-64,
-        -- primary-OAM evaluation drives the current OAM data latch on
-        -- dots 65-256, and sprite fetch drives $FF on dots 257-320.
-        local dot = self.hclk
-        if (dot >= 1 and dot <= 64) or (dot >= 257 and dot <= 320) then
-            self:drive_io_latch(0xff)
-        elseif dot >= 65 and dot <= 256 then
-            self:drive_io_latch(self.sp_latch)
-        else
-            self:drive_io_latch(self.sp_latch)
-        end
-    else
+    if
+        not self.any_show or
+        self.cpu:current_clock() - (self.cpu:next_frame_clock() - (341 * 241) * RP2C02_CC) >=
+        (341 * 240) * RP2C02_CC
+    then
         self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
+    else
+        self:drive_io_latch(self.sp_latch)
     end
     return self.io_latch
 end
