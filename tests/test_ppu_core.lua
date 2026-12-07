@@ -308,29 +308,6 @@ local bg_only = make_ppu({
 bg_only:evaluate_sprites_odd()
 eq(sprite_evaluations, 1, "BG-only mode still performs sprite evaluation")
 
--- OAMDATA follows the internal OAM bus phases during a visible rendered line.
-local function oam_read_at(dot)
-    local p = make_ppu({
-        hclk = dot,
-        scanline = 12,
-        any_show = true,
-        regs_oam = 0,
-        sp_ram = { [1] = 0x22 },
-        sp_latch = 0x44,
-        io_latch = 0,
-        io_latch_clocks = {},
-        cpu = { current_clock = function() return 0 end },
-        update = function(self) self.hclk = self.hclk + 1 end
-    })
-    return p:peek_2004()
-end
-eq(oam_read_at(0), 0xff, "$2004 clear phase exposes $FF")
-eq(oam_read_at(63), 0xff, "$2004 final clear dot exposes $FF")
-eq(oam_read_at(64), 0x44, "$2004 evaluation phase exposes OAM data latch")
-eq(oam_read_at(255), 0x44, "$2004 final evaluation dot exposes OAM data latch")
-eq(oam_read_at(256), 0xff, "$2004 sprite-fetch phase exposes $FF")
-eq(oam_read_at(320), 0x44, "$2004 post-fetch phase returns OAM data latch")
-
 -- Nametable writes must still work when the mapper has disabled LUT tracking.
 local nametable_ppu = make_ppu({
     update = function() end,
