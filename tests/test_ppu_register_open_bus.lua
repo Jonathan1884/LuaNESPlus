@@ -103,6 +103,7 @@ local dma_cpu = {
 }
 local dma_ppu = setmetatable({
     cpu = dma_cpu,
+    update = function() end,
     regs_oam = 0,
     sp_ram = {},
     io_latch = 0,
