@@ -828,14 +828,21 @@ function PPU:peek_2004(_addr)
     -- including OAMDATA reads during blanking.
     self:update(RP2C02_CC)
     self:update_io_latch()
-    if
-        not self.any_show or
-        self.cpu:current_clock() - (self.cpu:next_frame_clock() - (341 * 241) * RP2C02_CC) >=
-        (341 * 240) * RP2C02_CC
-    then
-        self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
+    if self.any_show and self.scanline >= 0 and self.scanline < 240 then
+        -- During visible rendering the OAM bus is not continuously connected
+        -- to primary OAM. Secondary-OAM clear drives $FF on dots 1-64,
+        -- primary-OAM evaluation drives the current OAM data latch on
+        -- dots 65-256, and sprite fetch drives $FF on dots 257-320.
+        local dot = self.hclk
+        if (dot >= 1 and dot <= 64) or (dot >= 257 and dot <= 320) then
+            self:drive_io_latch(0xff)
+        elseif dot >= 65 and dot <= 256 then
+            self:drive_io_latch(self.sp_latch)
+        else
+            self:drive_io_latch(self.sp_latch)
+        end
     else
-        self:drive_io_latch(self.sp_latch)
+        self:drive_io_latch(self.sp_ram[self.regs_oam + 1])
     end
     return self.io_latch
 end
@@ -974,26 +981,43 @@ function PPU:peek_3000(_addr)
 end
 
 -- OAMDMA
-function PPU:poke_4014(_addr, data) -- DMA
-    if self.cpu:odd_clock() then
+function PPU:poke_4014(_addr, data)
+    -- A write to $4014 requests OAM DMA; it does not start the transfer
+    -- during the write callback. The 2A03 can perform two writes to this
+    -- register during an RMW instruction. The DMA controller sees the final
+    -- page value and starts only after the instruction's last write.
+    self.pending_oam_dma_page = band(data, 0xff)
+    self.pending_oam_dma_odd = self.cpu:odd_clock()
+    self:update(RP2C02_CC)
+end
+
+function PPU:run_pending_oam_dma()
+    local page = self.pending_oam_dma_page
+    if page == nil then return false end
+
+    local odd = self.pending_oam_dma_odd
+    self.pending_oam_dma_page = nil
+    self.pending_oam_dma_odd = nil
+
+    if odd then
         self.cpu:steal_clocks(CPU.CLK[1])
     end
-    self:update(RP2C02_CC)
     self.cpu:steal_clocks(CPU.CLK[1])
-    data = lshift(data, 8)
-    -- Always perform the 256 real CPU-bus reads. The former fast path copied
-    -- RAM directly and skipped open-bus updates, I/O side effects, and DMA
-    -- interactions with $2002/$2007/$4015/$4016.
+
+    local addr = lshift(page, 8)
+    -- Always perform the 256 real CPU-bus reads. This preserves open-bus
+    -- updates and side effects on mapped source pages.
     repeat
-        self:drive_io_latch(self.cpu:fetch(data))
-        data = data + 1
+        self:drive_io_latch(self.cpu:fetch(addr))
+        addr = addr + 1
         self.cpu:steal_clocks(CPU.CLK[1])
         self:update(RP2C02_CC)
         self.cpu:steal_clocks(CPU.CLK[1])
         self:drive_io_latch(self:io_latch_mask(self.io_latch))
         self.sp_ram[self.regs_oam + 1] = self.io_latch
         self.regs_oam = band(self.regs_oam + 1, 0xff)
-    until not (band(data, 0xff) ~= 0)
+    until band(addr, 0xff) == 0
+    return true
 end
 
 function PPU:peek_4014(_addr)
@@ -1335,7 +1359,8 @@ function PPU:load_extended_sprites()
 end
 
 function PPU:render_pixel()
-    self:set_bg_pxs(self.hclk % 8 + 1, 0)
+    -- Forced blanking does not clock or clear the background shift registers.
+    -- Their contents remain stale until rendering resumes.
 
     -- During forced blanking, the PPU normally outputs the universal
     -- background color. If v points into palette RAM, it instead exposes
@@ -1451,10 +1476,9 @@ function PPU:vblank_2()
 end
 
 function PPU:update_enabled_flags()
-    if not self.any_show then
-        return
-    end
-    self.bg_enabled = self.bg_show
+    -- Always commit both layer enables. Returning early when both layers are
+    -- disabled leaves stale true flags from the previous rendering interval.
+    self.bg_enabled = self.any_show and self.bg_show or false
     self.sp_enabled = self.sp_show
     local sp_active = self.sp_enabled and self.sp_visible
     self.sp_active = sp_active
