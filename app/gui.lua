@@ -28,7 +28,7 @@ function Gui.new(platform,settings_path)
   page=setup.stage=="complete" and "Games" or "Setup",
   settings_page="Emulation",prefs=UI.validate(saved.preferences),
   games={},status="",hits={},capture=nil,open_dropdown=nil,keyboard_state={},mouse_state={},
-  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil,
+  slider=nil,slider_drag=false,scroll=0,selected=nil,window_title="LuaNESPlus",video_warning=false,jit_cache_warning=nil,fps_manual_warning=false,
   fps_limit_text=tostring(UI.validate(saved.preferences).fps_limit),fps_limit_editing=false
  },Gui)
  if self.stage=="complete" then self:scan() end
@@ -324,14 +324,36 @@ function Gui:draw_settings()
    self:apply_video_backend(v,names)
   end)
   self:label(250,250,"The game runs in a separate window and preserves the NES aspect ratio.",C.muted)
-  self:label(250,390,"FPS Limit (0 = unlimited)",C.muted)
-  self.p:rounded_rect(250,416,150,36,4,C.white,C.line)
-  self:label(262,425,self.fps_limit_text or tostring(self.prefs.fps_limit),C.ink)
-  self:hit(250,416,150,36,function()
-   self.fps_limit_editing=true
-   self.fps_limit_text=""
-   self.status="Type an FPS limit from 0 to 1000, then press Enter. 0 disables the cap."
+  local manual_fps=not self.prefs.fps_limit_auto
+  local checkbox_color=manual_fps and C.blue or C.white
+  self.p:rounded_rect(250,382,20,20,3,checkbox_color,manual_fps and C.blue or C.line)
+  if manual_fps then
+   self.p:line(254,392,5,5,C.white)
+   self.p:line(259,397,8,-10,C.white)
+  end
+  self:label(282,382,"Manual FPS Limit",C.ink)
+  self:hit(246,376,220,34,function()
+   if self.prefs.fps_limit_auto then
+    self.fps_manual_warning=true
+   else
+    self.prefs.fps_limit_auto=true
+    self.fps_limit_editing=false
+    self:save()
+    self.status="FPS mode set to Automatic (NES region timing)."
+   end
   end)
+  self:label(250,424,"FPS Limit (0 = unlimited)",manual_fps and C.muted or {155,160,168})
+  local field_bg=manual_fps and C.white or {235,237,240}
+  local field_border=manual_fps and C.line or {225,227,231}
+  self.p:rounded_rect(250,448,150,36,4,field_bg,field_border)
+  self:label(262,457,self.fps_limit_text or tostring(self.prefs.fps_limit),manual_fps and C.ink or {155,160,168})
+  if manual_fps then
+   self:hit(250,448,150,36,function()
+    self.fps_limit_editing=true
+    self.fps_limit_text=""
+    self.status="Type an FPS limit from 0 to 1000, then press Enter. 0 disables the cap."
+   end)
+  end
   if self.prefs.video_backend:match("^opengl_") then
    local forced=self.prefs.video_backend~="opengl_21"
    local checked=forced or self.prefs.opengl_glsl
@@ -537,6 +559,26 @@ function Gui:draw_video_warning()
   self:apply_video_backend("opengl_21",{opengl_21="OpenGL 2.1"})
  end,true)
 end
+function Gui:draw_fps_manual_warning()
+ if not self.fps_manual_warning then return end
+ local x,y,w,h=270,220,580,300
+ self.p:rounded_rect(x,y,w,h,7,{255,255,255},{185,192,202})
+ self.p:rect(x+1,y+1,w-2,42,246,247,249)
+ self:label(x+18,y+14,"Manual FPS Limit Warning",C.ink)
+ self:label(x+22,y+72,"Changing the FPS setting from automatic may make specific NES Games that use the FPS instead of CPU clock rates run faster or slower than usual! Use this only on games you know use CPU Clocks for timers.",C.ink,nil,w-44)
+ self:button(x+300,y+238,116,36,"Cancel",function()
+  self.fps_manual_warning=false
+ end,false,true)
+ self.hits[#self.hits].fps_modal=true
+ self:button(x+428,y+238,122,36,"Confirm",function()
+  self.fps_manual_warning=false
+  self.prefs.fps_limit_auto=false
+  self.fps_limit_text=tostring(self.prefs.fps_limit)
+  self:save()
+  self.status="Manual FPS limit enabled. Check game timing if gameplay speed seems unusual."
+ end,true)
+ self.hits[#self.hits].fps_modal=true
+end
 function Gui:draw_jit_cache_warning()
  local value=self.jit_cache_warning
  if not value then return end
@@ -647,6 +689,7 @@ function Gui:draw()
  self:draw_video_warning()
  self:draw_software_warning()
  self:draw_jit_cache_warning()
+ self:draw_fps_manual_warning()
  self.p:present()
  if self.game_properties then self.game_properties:draw() end
  if self.input_editor_window then self.input_editor_window:draw() end
@@ -686,7 +729,17 @@ function Gui:handle(e)
   end
   return true
  end
- if e.type=="mouse_down" then
+ if e.type=="mouse_down" and self.fps_manual_warning then
+  self.mouse_down=true
+  for i=#self.hits,1,-1 do
+   local h=self.hits[i]
+   if h.fps_modal and e.x>=h.x and e.x<=h.x+h.w and e.y>=h.y and e.y<=h.y+h.h then
+    h.fn(e)
+    break
+   end
+  end
+  return true
+ elseif e.type=="mouse_down" then
   self.mouse_down=true
   for i=#self.hits,1,-1 do
    local h=self.hits[i]
@@ -696,11 +749,11 @@ function Gui:handle(e)
   local open=self.open_dropdown
   open.offset=clamp((open.offset or 0)-math.floor(e.y or 0),0,math.max(0,#open.choices-6))
  elseif e.type=="key_down" or e.type=="key_up" then
-  if self.fps_limit_editing and e.type=="key_down" then
+  if self.fps_limit_editing and not self.prefs.fps_limit_auto and e.type=="key_down" then
    if e.name=="Return" then
     local value=tonumber(self.fps_limit_text)
     if value and value==math.floor(value) and value>=0 and value<=1000 then
-     self.prefs.fps_limit=value; self:save(); self.status=value==0 and "FPS limit disabled." or ("FPS limit set to "..value..".")
+     self.prefs.fps_limit=value; self.fps_limit_text=tostring(value); self:save(); self.status=value==0 and "Manual FPS cap disabled." or ("Manual FPS limit set to "..value..".")
     else self.status="Enter a whole number from 0 to 1000." end
     self.fps_limit_editing=false
    elseif e.name=="Escape" then self.fps_limit_editing=false; self.fps_limit_text=tostring(self.prefs.fps_limit)
