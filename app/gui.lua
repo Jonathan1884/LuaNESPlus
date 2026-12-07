@@ -329,7 +329,7 @@ function Gui:draw_settings()
   self:label(262,425,self.fps_limit_text or tostring(self.prefs.fps_limit),C.ink)
   self:hit(250,416,150,36,function()
    self.fps_limit_editing=true
-   self.fps_limit_text=tostring(self.prefs.fps_limit)
+   self.fps_limit_text=""
    self.status="Type an FPS limit from 0 to 1000, then press Enter. 0 disables the cap."
   end)
   if self.prefs.video_backend:match("^opengl_") then
