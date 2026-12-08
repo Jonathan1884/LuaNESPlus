@@ -42,6 +42,7 @@ local function run_case(opcode, mode, crossing)
     cpu._x = 0x0f
     cpu._y = 0x01
     cpu._sp = 0xfd
+    local flags_before = cpu:flags_pack()
 
     cpu:run_once()
 
@@ -58,12 +59,19 @@ local function run_case(opcode, mode, crossing)
     elseif opcode == 0x9c then
         expected_value = band(cpu._y, 0x13)
     end
-    local expected_address = crossing and 0x0300 or 0x1201
+    -- During a page crossing the masked data byte is also driven onto the
+    -- high address bus. SHY therefore writes to $0100 in this test, not $0300.
+    local expected_address = crossing and expected_value * 0x100 or 0x1201
     local store
+    local write_count = 0
     for i = 1, #events do
-        if events[i].kind == "write" then store = events[i] end
+        if events[i].kind == "write" then
+            store = events[i]
+            write_count = write_count + 1
+        end
     end
     assert(store, string.format("$%02X did not perform a write", opcode))
+    assert(write_count == 1, string.format("$%02X should perform exactly one final write", opcode))
     eq(store.addr, expected_address, string.format("$%02X final write address", opcode))
     assert(store.value == expected_value, string.format(
         "$%02X write data: expected $%02X, got $%02X",
@@ -80,6 +88,8 @@ local function run_case(opcode, mode, crossing)
         assert(found_dummy, string.format("$%02X missing wrong-page dummy read", opcode))
     end
 
+    assert(cpu:flags_pack() == flags_before,
+        string.format("$%02X must not modify processor flags", opcode))
     if opcode == 0x9b then
         assert(cpu._sp == 0x0f, "TAS must copy A AND X into stack pointer")
     else
