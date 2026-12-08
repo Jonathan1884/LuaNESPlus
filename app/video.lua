@@ -83,7 +83,7 @@ local function shader_source(backend)
  varying vec2 vTexCoord; uniform sampler2D uFrame;
  void main(){ gl_FragColor=texture2D(uFrame,vTexCoord); }]]
  end
- local version=backend=="opengl_46" and "460" or "330"
+ local version=backend=="opengl_46" and "460" or (backend=="opengl_44" and "440" or "330")
  return "#version "..version.." core\nlayout(location=0) in vec2 aPosition; layout(location=1) in vec2 aTexCoord; out vec2 vTexCoord; void main(){vTexCoord=aTexCoord;gl_Position=vec4(aPosition,0.0,1.0);}",
  "#version "..version.." core\nin vec2 vTexCoord; out vec4 fragColor; uniform sampler2D uFrame; void main(){fragColor=texture(uFrame,vTexCoord);}"
 end
@@ -185,7 +185,7 @@ end
 function M.new(platform,options)
  options=options or {}
  local backend=options.backend or "software"
- if backend~="software" and backend~="vulkan" and backend~="d3d11" and backend~="opengl_21" and backend~="opengl_33" and backend~="opengl_46" then
+ if backend~="software" and backend~="vulkan" and backend~="d3d11" and backend~="opengl_21" and backend~="opengl_33" and backend~="opengl_44" and backend~="opengl_46" then
   return nil,"Unsupported video backend: "..tostring(backend)
  end
  local self=setmetatable({platform=platform,backend=backend,frame_texture=nil,frame_w=0,frame_h=0,
@@ -209,6 +209,7 @@ function M:ensure_window()
  else
   local major,minor,profile=2,1,C.SDL_GL_CONTEXT_PROFILE_COMPATIBILITY
   if self.backend=="opengl_33" then major,minor,profile=3,3,C.SDL_GL_CONTEXT_PROFILE_CORE end
+  if self.backend=="opengl_44" then major,minor,profile=4,4,C.SDL_GL_CONTEXT_PROFILE_CORE end
   if self.backend=="opengl_46" then major,minor,profile=4,6,C.SDL_GL_CONTEXT_PROFILE_CORE end
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MAJOR_VERSION,major)
   s.SDL_GL_SetAttribute(C.SDL_GL_CONTEXT_MINOR_VERSION,minor)
