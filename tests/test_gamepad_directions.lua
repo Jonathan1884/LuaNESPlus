@@ -1,0 +1,17 @@
+local Directions=require("app.gamepad_directions")
+local function check(x,y,expected_x,expected_y,message)
+ local dx,dy=Directions.snap(x,y,0.35)
+ assert(dx==expected_x and dy==expected_y,
+  (message or "direction mismatch")..": got "..dx..","..dy)
+end
+check(1,0.20,1,0,"right with slight downward drift")
+check(1,-0.20,1,0,"right with slight upward drift")
+check(1,0.60,1,1,"down-right diagonal")
+check(1,-0.60,1,-1,"up-right diagonal")
+check(-1,0.20,-1,0,"left with slight downward drift")
+check(-1,-0.20,-1,0,"left with slight upward drift")
+check(0.20,1,0,1,"down with slight right drift")
+check(-0.20,-1,0,-1,"up with slight left drift")
+check(0,0,0,0,"center")
+check(0.20,0.20,0,0,"inside deadzone")
+print("Gamepad cardinal-direction snapping tests passed.")
