@@ -3,6 +3,7 @@
 local ffi=require("ffi")
 local M={}
 local InputExpression=require("app.input_expression")
+local GamepadDirections=require("app.gamepad_directions")
 local BUTTONS
 local WIDTH,HEIGHT=256,240
 local PIXELS=WIDTH*HEIGHT
@@ -122,8 +123,18 @@ function M:update_input(gamepad)
   for name,pressed in pairs(gamepad.buttons or {}) do
    values["Gamepad:"..name]=pressed and 1 or 0
   end
-  for name,axis in pairs(gamepad.axes or {}) do
+  local axes=gamepad.axes or {}
+  local snapped={}
+  for _,side in ipairs({"left","right"}) do
+   local dx,dy=GamepadDirections.snap(axes[side.."_x"],axes[side.."_y"],0.35)
+   snapped[side.."_x"]=dx
+   snapped[side.."_y"]=dy
+  end
+  for name,axis in pairs(axes) do
    local value=tonumber(axis) or 0
+   -- Use the combined 2D stick angle for directional mappings. Raw analog
+   -- values from the controller adapter remain untouched.
+   if snapped[name]~=nil then value=snapped[name] end
    values["Axis:"..name.."+"]=math.max(0,value)
    values["Axis:"..name.."-"]=math.max(0,-value)
   end
