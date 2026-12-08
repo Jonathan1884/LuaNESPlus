@@ -45,19 +45,16 @@ function M:poll()
   right_trigger=Axis.trigger(raw[5])
  }
  for k,v in pairs(axes) do axes[k]=math.max(-1,math.min(1,v)) end
- local deadzone=0.35
  local analog={}
  for name,value in pairs(axes) do analog[name]=value end
- -- Directional virtual inputs are separate from the analog values.
+ -- Virtual directional inputs use angle sectors, not independent axis tests.
  -- Positive Y is downward; negative Y is upward.
- buttons["left-stick-x-"]=axes.left_x < -deadzone
- buttons["left-stick-x+"]=axes.left_x > deadzone
- buttons["left-stick-y-"]=axes.left_y < -deadzone
- buttons["left-stick-y+"]=axes.left_y > deadzone
- buttons["right-stick-x-"]=axes.right_x < -deadzone
- buttons["right-stick-x+"]=axes.right_x > deadzone
- buttons["right-stick-y-"]=axes.right_y < -deadzone
- buttons["right-stick-y+"]=axes.right_y > deadzone
+ local lx,ly=Axis.directions(axes.left_x,axes.left_y,0.35)
+ local rx,ry=Axis.directions(axes.right_x,axes.right_y,0.35)
+ buttons["left-stick-x-"]=lx<0; buttons["left-stick-x+"]=lx>0
+ buttons["left-stick-y-"]=ly<0; buttons["left-stick-y+"]=ly>0
+ buttons["right-stick-x-"]=rx<0; buttons["right-stick-x+"]=rx>0
+ buttons["right-stick-y-"]=ry<0; buttons["right-stick-y+"]=ry>0
  buttons["left-trigger"]=axes.left_trigger > 0.05
  buttons["right-trigger"]=axes.right_trigger > 0.05
  return {name=d.name,buttons=buttons,axes=axes,analog=analog,raw_axes=raw}

@@ -2,6 +2,7 @@
 -- Reads the first connected XInput controller and preserves analog trigger/stick values.
 local ffi=require("ffi")
 local bit=require("bit")
+local Axis=require("app.gamepad_axis")
 local M={}; M.__index=M
 local declared=false
 local function declare()
@@ -68,11 +69,12 @@ function M:poll()
     left_trigger=tonumber(g.bLeftTrigger)/255,
     right_trigger=tonumber(g.bRightTrigger)/255
    }
-   local dz=0.35
-   buttons["left-stick-x-"]=axes.left_x < -dz; buttons["left-stick-x+"]=axes.left_x > dz
-   buttons["left-stick-y-"]=axes.left_y < -dz; buttons["left-stick-y+"]=axes.left_y > dz
-   buttons["right-stick-x-"]=axes.right_x < -dz; buttons["right-stick-x+"]=axes.right_x > dz
-   buttons["right-stick-y-"]=axes.right_y < -dz; buttons["right-stick-y+"]=axes.right_y > dz
+   local lx,ly=Axis.directions(axes.left_x,axes.left_y,0.35)
+   local rx,ry=Axis.directions(axes.right_x,axes.right_y,0.35)
+   buttons["left-stick-x-"]=lx<0; buttons["left-stick-x+"]=lx>0
+   buttons["left-stick-y-"]=ly<0; buttons["left-stick-y+"]=ly>0
+   buttons["right-stick-x-"]=rx<0; buttons["right-stick-x+"]=rx>0
+   buttons["right-stick-y-"]=ry<0; buttons["right-stick-y+"]=ry>0
    buttons["left-trigger"]=axes.left_trigger>0.05; buttons["right-trigger"]=axes.right_trigger>0.05
    return {name="XInput Controller "..(i+1),buttons=buttons,axes=axes}
   end
