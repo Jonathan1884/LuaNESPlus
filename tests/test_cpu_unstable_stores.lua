@@ -2,6 +2,7 @@
 -- Run from the repository root: luajit tests/test_cpu_unstable_stores.lua
 
 bit = require("bit")
+local band = bit.band
 dofile("utils.lua")
 dofile("cpu.lua")
 
@@ -44,7 +45,19 @@ local function run_case(opcode, mode, crossing)
 
     cpu:run_once()
 
-    local expected_value = 0x03 -- (base high $12 + 1) AND source register
+    -- The masked data comes from a different source for each opcode:
+    -- AHX = A & X, TAS = (A & X) copied to SP, SHX = X, SHY = Y.
+    -- The unindexed base high byte is $12, so the mask is $13.
+    local expected_value
+    if opcode == 0x9f or opcode == 0x93 then
+        expected_value = band(band(cpu._a, cpu._x), 0x13)
+    elseif opcode == 0x9b then
+        expected_value = band(cpu._sp, 0x13)
+    elseif opcode == 0x9e then
+        expected_value = band(cpu._x, 0x13)
+    elseif opcode == 0x9c then
+        expected_value = band(cpu._y, 0x13)
+    end
     local expected_address = crossing and 0x0300 or 0x1201
     local store
     for i = 1, #events do
@@ -69,6 +82,9 @@ local function run_case(opcode, mode, crossing)
 
     if opcode == 0x9b then
         assert(cpu._sp == 0x0f, "TAS must copy A AND X into stack pointer")
+    else
+        assert(cpu._a == 0xff and cpu._x == 0x0f and cpu._y == 0x01,
+            string.format("$%02X must not modify A, X, or Y", opcode))
     end
 end
 
