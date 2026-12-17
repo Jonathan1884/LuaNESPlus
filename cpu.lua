@@ -1441,6 +1441,11 @@ function CPU:_run_once_dbg()
     if CPU.IMPLIED_DUMMY_READ[self.opcode] then self:fetch(self._pc) end
 
     local operationData = DISPATCH[self.opcode]
+    if not operationData then
+        self._bus_cycle_clock = nil
+        error(string.format("Unimplemented 2A03 opcode $%02X at $%04X",
+            self.opcode, band(self._pc - 1, 0xffff)), 2)
+    end
     local operation = operationData[1]
     operation(self, operationData[2], operationData[3], operationData[4], operationData[5])
     if self.ppu and self.ppu.run_pending_oam_dma then
