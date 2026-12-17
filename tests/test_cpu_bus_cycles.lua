@@ -164,4 +164,21 @@ do
     eq(cpu.jammed, true, "JAM handler enters halted state")
 end
 
+-- Debug execution must report a missing opcode handler cleanly, just like
+-- the normal execution path, rather than indexing nil and throwing a vague error.
+do
+    local cpu = CPU:new({ loglevel = 0 })
+    map_bytes(cpu, 0x8000, { 0x02 })
+    cpu._pc = 0x8000
+    cpu.dbgPrintState = function() end
+    local saved = CPU.DISPATCH[0x02]
+    CPU.DISPATCH[0x02] = nil
+    local ok, err = pcall(function() cpu:_run_once_dbg() end)
+    CPU.DISPATCH[0x02] = saved
+    eq(ok, false, "debug runner rejects missing opcode handler")
+    assert(tostring(err):find("Unimplemented 2A03 opcode $02 at $8000", 1, true),
+        "debug runner should report opcode and address")
+    eq(cpu._bus_cycle_clock, nil, "debug runner clears bus-cycle clock on dispatch error")
+end
+
 print("CPU bus-cycle foundation tests passed")
