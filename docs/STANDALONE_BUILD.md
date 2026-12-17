@@ -1,15 +1,17 @@
 # Standalone GUI development
 
-The standalone Windows frontend uses LuaJIT 2.1 x86, SDL3 and SDL_ttf 3.x.
-For a reproducible Windows runtime bundle, compiler prerequisites, DLL
-inventory and packaging steps, see WINDOWS_X86_BUILD.md.
+The standalone Windows frontend uses LuaJIT 2.1 and SDL3. Native runtime
+packages are maintained separately for x86, x64 and ARM64; every native DLL
+must match the selected process architecture.
 
-From the repository root, with the matching x86 runtime DLLs and fonts staged:
+For reproducible compiler, LuaJIT, runtime DLL and packaging instructions:
+
+- [Windows x86 build](WINDOWS_X86_BUILD.md)
+- [Windows x64 and ARM64 builds](WINDOWS_X64_ARM64_BUILD.md)
+
+From the repository root, with the matching architecture's runtime DLLs and
+fonts staged:
 
     luajit.exe standalone.lua
 
 The GUI stores settings under %APPDATA%\LuaNESPlus\settings.ini.
-
-This remains an early frontend shell. It can discover loose ROM files and
-persist setup/preferences, but ROM launching, emulator viewport/audio
-integration, archive reading and physical controller support are not complete.
