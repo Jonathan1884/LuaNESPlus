@@ -1014,7 +1014,7 @@ function PPU:run_pending_oam_dma()
 end
 
 function PPU:peek_4014(_addr)
-    return 0x40
+    -- $4014 is write-only. Leave the CPU data bus undriven on reads.
 end
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
