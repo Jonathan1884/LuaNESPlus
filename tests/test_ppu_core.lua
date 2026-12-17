@@ -156,6 +156,23 @@ local buffered_ppu = make_ppu({
 eq(buffered_ppu:peek_2007(), 0x34, "PPUDATA returns previous buffer")
 eq(buffered_ppu.io_buffer, 0x56, "PPUDATA fetches next nametable byte")
 
+-- Phase zero is an intentional idle sentinel: pre-render fetches and the
+-- first 64 dots must not advance the OAM evaluator. render_scanline switches
+-- to phase one at dot 65 before odd-dot evaluation begins.
+local phase_zero_ppu = make_ppu({
+    sp_addr = 0x20,
+    sp_index = 3,
+    sp_latch = 0x44,
+    sp_buffered = 4,
+    sp_buffer = { [1] = 0x11 }
+})
+phase_zero_ppu:evaluate_sprites_odd_phase_0()
+eq(phase_zero_ppu.sp_addr, 0x20, "sprite phase zero leaves OAM address untouched")
+eq(phase_zero_ppu.sp_index, 3, "sprite phase zero leaves sprite index untouched")
+eq(phase_zero_ppu.sp_latch, 0x44, "sprite phase zero leaves OAM latch untouched")
+eq(phase_zero_ppu.sp_buffered, 4, "sprite phase zero leaves secondary OAM count untouched")
+eq(phase_zero_ppu.sp_buffer[1], 0x11, "sprite phase zero leaves secondary OAM untouched")
+
 -- Sprite evaluation occurs on the scanline before the selected sprites
 -- are rendered. OAM Y=$00 is selected while scanline 0 is being evaluated;
 -- OAM Y=$FF is outside the visible range and must not wrap to scanline 0.
