@@ -203,4 +203,23 @@ do
     eq(#exact_apu.buffer, 0, "audio flush transfers and clears the pending buffer")
 end
 
+-- Reads from write-only APU registers must not force a synthetic $40 onto
+-- the CPU data bus. Use the real APU register mappings and CPU:fetch path.
+do
+    local bus_cpu = CPU:new({ loglevel = 0 })
+    local bus_apu = APU:new({}, bus_cpu)
+    bus_apu:reset_mapping()
+
+    local write_only_registers = { 0x4000, 0x4001, 0x4008, 0x4010, 0x4013 }
+    for i = 1, #write_only_registers do
+        local address = write_only_registers[i]
+        local expected = bit.band(0xa5 + i * 7, 0xff)
+        bus_cpu.data_bus = expected
+        eq(bus_cpu:fetch(address), expected,
+            string.format("read from write-only APU register $%04X preserves CPU open bus", address))
+        eq(bus_cpu.data_bus, expected,
+            string.format("write-only APU register $%04X does not drive CPU data bus", address))
+    end
+end
+
 print("APU core regression tests passed")

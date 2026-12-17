@@ -83,6 +83,23 @@ local oam_ppu = setmetatable({
 eq(oam_ppu:peek_2004(), 0x93, "OAMDATA returns addressed OAM byte")
 eq(oam_updates, 1, "OAMDATA read synchronizes PPU")
 
+-- $4014 is write-only: its read handler must leave the CPU data bus alone.
+do
+    local open_bus_cpu = CPU:new({ loglevel = 0 })
+    open_bus_cpu:add_mappings(0x4014,
+        function(addr) return ppu:peek_4014(addr) end, CPU.UNDEFINED)
+
+    open_bus_cpu.data_bus = 0xa5
+    eq(open_bus_cpu:fetch(0x4014), 0xa5,
+        "read from write-only $4014 preserves CPU open bus")
+    eq(open_bus_cpu.data_bus, 0xa5,
+        "$4014 read does not drive CPU data bus")
+
+    open_bus_cpu.data_bus = 0x3c
+    eq(open_bus_cpu:fetch(0x4014), 0x3c,
+        "$4014 open bus follows the most recent CPU bus value")
+end
+
 -- OAM DMA must perform real source-page reads instead of a direct RAM
 -- copy, so mapped I/O pages and the CPU data bus observe all 256 reads.
 local dma_reads = 0

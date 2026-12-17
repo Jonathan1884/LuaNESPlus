@@ -363,7 +363,8 @@ function APU:poke_4017(_addr, data)
 end
 
 function APU:peek_40xx(_addr)
-  return 0x40
+  -- $4000-$4013 are write-only. The APU does not drive the CPU data bus
+  -- on reads; returning nil lets CPU:fetch() preserve its open-bus latch.
 end
 
 local LengthCounter = UTILS.class()
