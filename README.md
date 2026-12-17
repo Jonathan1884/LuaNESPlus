@@ -1,9 +1,7 @@
 # LuaNESPlus
 
 LuaNESPlus is a Lua-based NES emulator with a standalone Windows frontend in
-development. The target desktop runtime is **32-bit LuaJIT 2.1 + SDL3**.
-The same x86 package is intended to run on 32-bit Windows and on 64-bit Windows
-through WoW64.
+development. The Windows desktop runtime supports separate **x86, x64 and ARM64 LuaJIT 2.1 + SDL3** packages. Each package contains native binaries for one architecture; never mix DLLs between them.
 
 The emulator core remains Lua modules (CPU, PPU, APU, ROM/mappers, palette and
 controller logic). The standalone UI is built with SDL3, SDL_ttf and SDL3_image through
@@ -64,7 +62,8 @@ first-crossing behavior.
 ## Build for Windows
 
 See [Windows x86 build and packaging](docs/WINDOWS_X86_BUILD.md) for the
-compiler, LuaJIT build, DLL checklist, dependencies and packaging instructions.
+32-bit pipeline, and [Windows x64 and ARM64 builds](docs/WINDOWS_X64_ARM64_BUILD.md)
+for native 64-bit and ARM64 compiler, LuaJIT, DLL and packaging instructions.
 
 The top-bar Open action uses the Windows native file picker for `.nes`, `.fds`, `.nez`, `.unf`, and `.unif` cartridge images. The Credits window renders Markdown formatting from `assets/CREDITS.MD` and displays `assets/banner.png` above its Close button (requires the matching x86 SDL3_image runtime).
 
