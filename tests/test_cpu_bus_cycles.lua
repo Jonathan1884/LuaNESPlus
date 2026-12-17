@@ -154,4 +154,14 @@ do
     eq(cpu.clk, 72, "JSR six-cycle timing")
 end
 
+-- Removing the obsolete vector-read JAM helpers must not affect the real
+-- undocumented JAM/KIL opcode handler.
+do
+    local cpu = CPU:new({ loglevel = 0 })
+    cpu._pc = 0x8001
+    cpu:_jam()
+    eq(cpu._pc, 0x8000, "JAM handler locks PC to the opcode")
+    eq(cpu.jammed, true, "JAM handler enters halted state")
+end
+
 print("CPU bus-cycle foundation tests passed")
