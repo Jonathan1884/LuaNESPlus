@@ -141,15 +141,6 @@ function CPU:peek_nop(_addr)
     return self.data_bus
 end
 
-function CPU:peek_jam_1(addr)
-    self._pc = band(self._pc - 1, 0xffff)
-    return 0xfc
-end
-
-function CPU:peek_jam_2(_addr)
-    return 0xff
-end
-
 function CPU:peek_ram(addr)
     return self.ram[band(addr, RAM_SIZE - 1)]
 end
@@ -311,8 +302,6 @@ function CPU:reset()
         bind(self.poke_ram, self)
     )
     self:add_mappings(range(0x2000, 0xffff), bind(self.peek_nop, self), UNDEFINED) -- 8 PPU registers mirrored
-    --self:add_mappings(0xfffc, bind(self.peek_jam_1, self), UNDEFINED)
-    --self:add_mappings(0xfffd, bind(self.peek_jam_2, self), UNDEFINED)
 end
 
 function CPU:new(conf)
