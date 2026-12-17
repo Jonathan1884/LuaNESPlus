@@ -1235,6 +1235,10 @@ function PPU:evaluate_sprites_odd()
 end
 
 function PPU:evaluate_sprites_odd_phase_0()
+    -- Idle sentinel for dots 0-64. Sprite evaluation is initialized at dot 65
+    -- by render_scanline(), which switches the callback to phase 1 before
+    -- the first odd-dot evaluation. Keeping this no-op phase avoids advancing
+    -- OAM evaluation during the pre-render fetches and the visible left edge.
 end
 
 function PPU:evaluate_sprites_odd_phase_1()
