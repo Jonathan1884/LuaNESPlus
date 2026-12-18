@@ -1,6 +1,6 @@
--- Per-user settings paths for Windows and Linux.
-local M={}
+-- Per-user settings paths for Windows, macOS and Linux.
 local is_windows=package.config:sub(1,1)==string.char(92)
+local is_macos=jit and jit.os=="OSX"
 if is_windows then
  local ffi=require("ffi")
  ffi.cdef[[
@@ -53,10 +53,12 @@ else
  int mkdir(const char *, unsigned int);
  ]]
  local c=ffi.C
- local function quote_path(path)
-  return path:gsub("'", "'\\''")
- end
  function M.get_app_data_dir()
+  if is_macos then
+   local home=os.getenv("HOME")
+   if not home or home=="" then return nil,"HOME is not set" end
+   return home.."/Library/Application Support/LuaNESPlus"
+  end
   local root=os.getenv("XDG_CONFIG_HOME")
   if not root or root=="" then
    local home=os.getenv("HOME")

@@ -1,6 +1,6 @@
 # LuaNESPlus
 
-LuaNESPlus is a Lua-based NES emulator with standalone Windows and Linux frontends. Windows packages are available for **x86 and x64**; Linux AppImages are built separately for **i386, amd64, armhf, arm64, ppc64el and riscv64**. Every native executable and library must match its target architecture. Windows ARM64 is not a supported target.
+LuaNESPlus is a Lua-based NES emulator with standalone Windows, Linux and macOS frontends. Windows packages target **x86 and x64**; Linux AppImages target **i386, amd64, armhf and arm64**; macOS application bundles target **Intel x86_64 and Apple Silicon arm64**. Every native executable and library must match its target architecture. Windows ARM64 is not a supported target.
 
 The emulator core remains Lua modules (CPU, PPU, APU, ROM/mappers, palette and
 controller logic). The standalone UI is built with SDL3, SDL_ttf and SDL3_image
@@ -67,15 +67,14 @@ runtime uses matching SDL3 DLLs and the Windows-native file and folder pickers.
 ## Build for Linux
 
 See [Linux AppImage builds](build/linux/README.md) for native builds targeting
-i386, amd64, armhf, arm64, ppc64el and riscv64. Each artifact is built with a
-matching LuaJIT runtime, SDL3 libraries and AppImage type-2 runtime. Linux
-settings use XDG config paths; Zenity or KDialog provides native file pickers.
+i386, amd64, armhf and arm64. Each artifact is built with matching LuaJIT,
+SDL3 libraries and AppImage type-2 runtime.
+
+## Build for macOS
+
+See [macOS application builds](build/macos/README.md) for native Intel x86_64
+and Apple Silicon arm64 application bundles. Build each architecture on a
+matching macOS host; universal binaries are not produced by this script.
 
 The development entry point is `luajit standalone.lua` from the repository
 root.
-
-## Emulator background
-
-The project was originally based on LuaJIT and LÖVE. The emulator core is
-still pure Lua/LuaJIT and keeps its LuaJIT FFI/bit dependencies. Do not replace
-LuaJIT with stock Lua without first porting those parts.

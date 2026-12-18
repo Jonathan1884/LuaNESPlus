@@ -1,6 +1,6 @@
 local M={}
 if package.config:sub(1,1)~=string.char(92) then
- local function quote(s) return "'"..tostring(s or ""):gsub("'", "'\\''").."'" end
+ local function quote(s) return "'"..tostring(s or ""):gsub("'","'\\''").."'" end
  local function execute_dialog(command)
   local pipe,err=io.popen(command.." 2>/dev/null","r")
   if not pipe then return nil,err end
@@ -8,11 +8,17 @@ if package.config:sub(1,1)~=string.char(92) then
   local ok,why,code=pipe:close()
   output=output:gsub("[\r\n]+$","")
   if output~="" then return output end
-  if code==127 then return nil,"Install zenity or kdialog to use the native file picker." end
+  if code==127 then return nil,"Required native file picker utility was not found." end
   return nil,"cancelled"
  end
  function M.choose(initial_directory,title_text,filter_label,filter_patterns,default_ext)
   local initial=(initial_directory and initial_directory~="") and (initial_directory:gsub("/+$","").."/") or nil
+  if jit and jit.os=="OSX" then
+   local script='set pickedFile to choose file with prompt "'..tostring(title_text or "Open NES cartridge"):gsub('"','\\"')..'"'
+   if initial then script=script..' default location POSIX file "'..initial:gsub('"','\\"')..'"' end
+   script=script..string.char(10)..'POSIX path of pickedFile'
+   return execute_dialog("osascript -e "..quote(script))
+  end
   local filters=filter_patterns or "*.nes *.fds *.nez *.unf *.unif"
   local command="if command -v zenity >/dev/null 2>&1; then zenity --file-selection --title="..quote(title_text or "Open NES cartridge")..
    (initial and " --filename="..quote(initial) or "").." --file-filter="..quote((filter_label or "NES cartridge images").." | "..filters)..
@@ -23,6 +29,8 @@ if package.config:sub(1,1)~=string.char(92) then
  return M
 end
 local ffi = require("ffi")
+-- Windows native dialog implementation remains below.
+
 
 ffi.cdef[[
 typedef unsigned short LNP_WCHAR;

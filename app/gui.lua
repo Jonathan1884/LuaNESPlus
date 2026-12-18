@@ -315,8 +315,19 @@ function Gui:draw_settings()
   self:hit(240,292,640,42,function(e) self.prefs.volume=clamp((e.x-250)/620,0,1); self.slider_drag=true; self:save() end)
   self.slider={x=250,y=292,w=620}
  elseif self.settings_page=="Graphics" then
-  local names={software="Software",vulkan="Vulkan",d3d11="Direct3D 11",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3",opengl_44="OpenGL 4.4",opengl_46="OpenGL 4.6"}
-  local choices={{label="Software",value="software"},{label="Vulkan",value="vulkan"},{label="Direct3D 11",value="d3d11"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"},{label="OpenGL 4.4",value="opengl_44"},{label="OpenGL 4.6",value="opengl_46"}}
+  local is_windows=package.config:sub(1,1)==string.char(92)
+  local is_macos=jit and jit.os=="OSX"
+  local names={software="Software",vulkan="Vulkan",opengl_21="OpenGL 2.1",opengl_33="OpenGL 3.3"}
+  local choices={{label="Software",value="software"},{label="Vulkan",value="vulkan"},{label="OpenGL 2.1",value="opengl_21"},{label="OpenGL 3.3",value="opengl_33"}}
+  if is_windows then
+   names.d3d11="Direct3D 11"
+   table.insert(choices,3,{label="Direct3D 11",value="d3d11"})
+  end
+  if not is_macos then
+   names.opengl_44="OpenGL 4.4"; names.opengl_46="OpenGL 4.6"
+   choices[#choices+1]={label="OpenGL 4.4",value="opengl_44"}
+   choices[#choices+1]={label="OpenGL 4.6",value="opengl_46"}
+  end
   self:dropdown(250,170,360,"Video Backend",names[self.prefs.video_backend] or self.prefs.video_backend,choices,function(item)
    local v=item.value
    if v=="software" then self.software_warning=true; return end
