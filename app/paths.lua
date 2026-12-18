@@ -66,10 +66,16 @@ else
   return root.."/LuaNESPlus"
  end
  function M.ensure_directory(path)
-  if c.mkdir(path,448)==0 then return true end -- 0700
-  local dir=c.opendir(path)
-  if dir~=nil then c.closedir(dir); return true end
-  return nil,"Could not create or access settings directory: "..path
+  local current=path:sub(1,1)=="/" and "/" or ""
+  for part in path:gmatch("[^/]+") do
+   current=(current=="" or current=="/") and (current..part) or (current.."/"..part)
+   if c.mkdir(current,448)~=0 then
+    local dir=c.opendir(current)
+    if dir==nil then return nil,"Could not create or access settings directory: "..current end
+    c.closedir(dir)
+   end
+  end
+  return true
  end
 end
 function M.get_settings_path()
