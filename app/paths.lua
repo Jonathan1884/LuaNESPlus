@@ -1,6 +1,6 @@
 -- Per-user settings paths for Windows and Linux.
 local M={}
-local is_windows=package.config:sub(1,1)=="\\\\"
+local is_windows=package.config:sub(1,1)==string.char(92)
 if is_windows then
  local ffi=require("ffi")
  ffi.cdef[[
