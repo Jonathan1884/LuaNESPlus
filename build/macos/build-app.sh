@@ -29,7 +29,7 @@ done
 [[ -f "$LUAJIT_SRC/src/luajit.c" ]] || { echo "LUAJIT_SRC is not a LuaJIT source tree." >&2; exit 1; }
 for lib in libSDL3.dylib libSDL3_ttf.dylib libSDL3_image.dylib; do
   [[ -f "$SDL3_LIB_DIR/$lib" ]] || { echo "Missing $SDL3_LIB_DIR/$lib" >&2; exit 1; }
-  DESC="$(file -b "$SDL3_LIB_DIR/$lib")"
+  DESC="$(file -L -b "$SDL3_LIB_DIR/$lib")"
   if ! grep -Eiq "$EXPECTED_ARCH" <<<"$DESC"; then
     echo "$SDL3_LIB_DIR/$lib does not appear to target $EXPECTED_ARCH: $DESC" >&2
     exit 1
@@ -102,7 +102,7 @@ PLIST
 # Confirm all staged native code matches the selected architecture.
 for binary in "$CONTENTS/MacOS/luajit" "$FRAMEWORKS"/*.dylib; do
   [[ -e "$binary" ]] || continue
-  DESC="$(file -b "$binary")"
+  DESC="$(file -L -b "$binary")"
   if ! grep -Eiq "$EXPECTED_ARCH" <<<"$DESC"; then
     echo "Wrong architecture in app bundle: $binary ($DESC)" >&2
     exit 1
