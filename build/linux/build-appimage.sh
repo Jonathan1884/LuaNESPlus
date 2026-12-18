@@ -50,6 +50,12 @@ fi
 
 for lib in libSDL3.so libSDL3_ttf.so libSDL3_image.so; do
   [[ -e "$SDL3_LIB_DIR/$lib" ]] || { echo "Missing $SDL3_LIB_DIR/$lib (install/build SDL3, SDL_ttf 3 and SDL_image 3 for $ARCH_NAME)." >&2; exit 1; }
+  LIB_DESC="$(file -b "$SDL3_LIB_DIR/$lib")"
+  LIB_HEADER="$(readelf -h "$SDL3_LIB_DIR/$lib")"
+  if ! grep -q "$ELF_CLASS" <<<"$LIB_HEADER" || ! grep -Eiq "$ELF_MATCH" <<<"$LIB_DESC"; then
+    echo "$SDL3_LIB_DIR/$lib has the wrong architecture: $LIB_DESC" >&2
+    exit 1
+  fi
 done
 
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
