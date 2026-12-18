@@ -4,17 +4,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ARCH_NAME="${1:-}"
 if [[ -z "$ARCH_NAME" ]]; then
-  echo "Usage: $0 {i386|amd64|armhf|arm64|ppc64el|riscv64}" >&2
+  echo "Usage: $0 {i386|amd64|armhf|arm64}" >&2
   exit 2
 fi
 
 case "$ARCH_NAME" in
-  i386)    HOST_ARCH=i686;    APPIMAGE_ARCH=i686;    ELF_CLASS='ELF32'; ELF_MATCH='Intel 80386' ;;
-  amd64)   HOST_ARCH=x86_64;  APPIMAGE_ARCH=x86_64;  ELF_CLASS='ELF64'; ELF_MATCH='X86-64' ;;
-  armhf)   HOST_ARCH=armv7l;  APPIMAGE_ARCH=armhf;   ELF_CLASS='ELF32'; ELF_MATCH='ARM' ;;
-  arm64)   HOST_ARCH=aarch64; APPIMAGE_ARCH=aarch64; ELF_CLASS='ELF64'; ELF_MATCH='AArch64' ;;
-  ppc64el) HOST_ARCH=ppc64le; APPIMAGE_ARCH=ppc64le; ELF_CLASS='ELF64'; ELF_MATCH='PowerPC64' ;;
-  riscv64) HOST_ARCH=riscv64; APPIMAGE_ARCH=riscv64; ELF_CLASS='ELF64'; ELF_MATCH='RISC-V' ;;
+  i386)  HOST_ARCH=i686;    APPIMAGE_ARCH=i686;    ELF_CLASS='ELF32'; ELF_MATCH='Intel 80386' ;;
+  amd64) HOST_ARCH=x86_64;  APPIMAGE_ARCH=x86_64;  ELF_CLASS='ELF64'; ELF_MATCH='X86-64' ;;
+  armhf) HOST_ARCH=armv7l;  APPIMAGE_ARCH=armhf;   ELF_CLASS='ELF32'; ELF_MATCH='ARM' ;;
+  arm64) HOST_ARCH=aarch64; APPIMAGE_ARCH=aarch64; ELF_CLASS='ELF64'; ELF_MATCH='AArch64' ;;
   *) echo "Unsupported target: $ARCH_NAME" >&2; exit 2 ;;
 esac
 
@@ -36,17 +34,6 @@ done
 [[ -f "$LUAJIT_SRC/src/luajit.c" ]] || { echo "LUAJIT_SRC is not a LuaJIT source tree." >&2; exit 1; }
 [[ -x "$LINUXDEPLOY" ]] || { echo "LINUXDEPLOY is not executable: $LINUXDEPLOY" >&2; exit 1; }
 [[ -x "$APPIMAGETOOL" ]] || { echo "APPIMAGETOOL is not executable: $APPIMAGETOOL" >&2; exit 1; }
-
-# Upstream LuaJIT 2.1 does not currently list PPC64 or RISC-V as supported
-# JIT backends. Use the OpenResty LuaJIT fork for those two targets.
-if [[ "$ARCH_NAME" == "ppc64el" || "$ARCH_NAME" == "riscv64" ]]; then
-  REMOTE="$(git -C "$LUAJIT_SRC" remote get-url origin 2>/dev/null || true)"
-  if [[ "$REMOTE" != *"openresty/luajit2"* && "${LUAJIT_ALLOW_UNVERIFIED_FORK:-0}" != "1" ]]; then
-    echo "For $ARCH_NAME, use the OpenResty LuaJIT fork (https://github.com/openresty/luajit2)." >&2
-    echo "Set LUAJIT_ALLOW_UNVERIFIED_FORK=1 only if your custom source has the required backend." >&2
-    exit 1
-  fi
-fi
 
 for lib in libSDL3.so libSDL3_ttf.so libSDL3_image.so; do
   [[ -e "$SDL3_LIB_DIR/$lib" ]] || { echo "Missing $SDL3_LIB_DIR/$lib (install/build SDL3, SDL_ttf 3 and SDL_image 3 for $ARCH_NAME)." >&2; exit 1; }
@@ -96,7 +83,6 @@ DESKTOP
 cp "$ROOT/build/linux/AppRun" "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 
-# Check the LuaJIT executable before wrapping it in an AppImage runtime.
 BIN_DESC="$(file -b "$APPDIR/usr/bin/luajit")"
 ELF_HEADER="$(readelf -h "$APPDIR/usr/bin/luajit")"
 if ! grep -q "$ELF_CLASS" <<<"$ELF_HEADER" || ! grep -Eiq "$ELF_MATCH" <<<"$BIN_DESC"; then
