@@ -141,9 +141,10 @@ function M:update_input(gamepad)
   -- Stick axis bindings use the same angular sectors as virtual stick buttons:
   -- cardinal cones suppress minor cross-axis drift; the gaps are diagonals.
   for _,stick in ipairs({"left","right"}) do
-   local dx,dy=GamepadAxis.directions(
-    gamepad.axes and gamepad.axes[stick.."_x"],
-    gamepad.axes and gamepad.axes[stick.."_y"],0.35)
+   -- Reuse the snapped vector calculated above. GamepadDirections exposes
+   -- snap(), and the raw analog axis values remain available separately.
+   local dx=snapped[stick.."_x"] or 0
+   local dy=snapped[stick.."_y"] or 0
    values["Axis:"..stick.."_x+"]=math.max(0,dx)
    values["Axis:"..stick.."_x-"]=math.max(0,-dx)
    values["Axis:"..stick.."_y+"]=math.max(0,dy)
