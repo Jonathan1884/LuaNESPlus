@@ -10,15 +10,13 @@ Dolphin-inspired desktop interface and a standalone Windows runtime.
 
 ## Build Information
 
-**Build 23 - v0.2.0.0 (Stable)**
-A build number only goes up every official compiled release.
-It may silently go up during major commits.
-
+**v0.3.00 (Stable)**
 Released: December 6, 2026
 
-Build 23 (v0.2.0.0 Stable) adds a lot of menu changes and updates,
-aswell as OpenAL, Vulkan, and DirectX 11 being added fully into
-the emulator. As well as adding banners via right clicking.
+v0.3.00 adds various compilation options:
+Windows x64 support
+MacOS Intel & ARM Support (UNTESTED)
+Linux i386, amd64, armhf, arm64 AppImage (i386 & amd64 tested only)
 
 ---
 
