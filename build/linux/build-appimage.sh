@@ -87,13 +87,7 @@ Categories=Game;Emulator;
 Terminal=false
 DESKTOP
 
-cat > "$APPDIR/AppRun" <<'APPRUN'
-#!/usr/bin/env sh
-HERE="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-cd "$HERE/usr/share/luanesplus"
-exec "$HERE/usr/bin/luajit" standalone.lua "$@"
-APPRUN
+cp "$ROOT/build/linux/AppRun" "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 
 # Check the LuaJIT executable before wrapping it in an AppImage runtime.
