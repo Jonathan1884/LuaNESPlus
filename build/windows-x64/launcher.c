@@ -1,26 +1,38 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <wchar.h>
 #include "lua.h"
 #include "lauxlib.h"
 #include "lualib.h"
 
+#define MODULE_PATH_CAPACITY 32768
+
 static void show_error(const char *message) {
     wchar_t wide[2048];
     int converted = MultiByteToWideChar(CP_UTF8, 0, message, -1, wide, 2048);
     if (converted <= 0) {
-        MultiByteToWideChar(CP_ACP, 0, message, -1, wide, 2048);
-        wide[2047] = L'\\0';
+        converted = MultiByteToWideChar(CP_ACP, 0, message, -1, wide, 2048);
+        if (converted <= 0) {
+            wcscpy_s(wide, 2048, L"An unknown LuaNESPlus startup error occurred.");
+        }
     }
     MessageBoxW(NULL, wide, L"LuaNESPlus", MB_OK | MB_ICONERROR);
 }
 
+static void show_win32_error(const wchar_t *operation, DWORD error) {
+    wchar_t message[512];
+    swprintf_s(message, 512, L"%ls failed (Windows error %lu).",
+               operation, (unsigned long)error);
+    MessageBoxW(NULL, message, L"LuaNESPlus", MB_OK | MB_ICONERROR);
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show) {
-    wchar_t module_path[MAX_PATH];
-    DWORD length = GetModuleFileNameW(NULL, module_path, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) {
-        show_error("Could not determine the application directory.");
+    wchar_t module_path[MODULE_PATH_CAPACITY];
+    DWORD length = GetModuleFileNameW(NULL, module_path, MODULE_PATH_CAPACITY);
+    if (length == 0 || length >= MODULE_PATH_CAPACITY) {
+        show_win32_error(L"Finding the application executable", GetLastError());
         return 10;
     }
 
@@ -29,9 +41,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
         show_error("Could not locate the application directory.");
         return 11;
     }
-    *slash = L'\\0';
-    if (!SetCurrentDirectoryW(module_path) || !SetDllDirectoryW(module_path)) {
-        show_error("Could not set the application directory.");
+    *slash = L'\0';
+
+    /* The executable directory is already in the Windows DLL search path.
+       Only change the working directory; SetDllDirectoryW is unnecessary
+       and can fail on otherwise valid application paths. */
+    if (!SetCurrentDirectoryW(module_path)) {
+        show_win32_error(L"Setting the application working directory", GetLastError());
         return 12;
     }
 
