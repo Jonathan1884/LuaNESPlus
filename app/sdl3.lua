@@ -1,4 +1,4 @@
--- Minimal SDL3 + SDL_ttf UI layer for LuaJIT x86.
+-- SDL3 + SDL_ttf UI layer for LuaJIT on Windows and Linux.
 -- Runtime DLLs: SDL3.dll, SDL3_ttf.dll and SDL3_image.dll. Font: assets/fonts/NotoSans-Regular.ttf.
 local ffi=require("ffi")
 local FolderDialog=require("app.folder_dialog")

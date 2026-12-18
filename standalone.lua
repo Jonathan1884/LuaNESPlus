@@ -1,4 +1,4 @@
--- Standalone Windows x86 entry point. Run from the repository root:
+-- Standalone Windows and Linux entry point. Run from the application directory:
 -- luajit.exe standalone.lua
 package.path="./?.lua;./?/init.lua;"..package.path
 local Paths=require("app.paths")

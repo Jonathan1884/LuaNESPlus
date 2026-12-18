@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+cd "$HERE/usr/share/luanesplus"
+exec "$HERE/usr/bin/luajit" standalone.lua "$@"

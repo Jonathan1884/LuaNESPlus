@@ -1,11 +1,10 @@
 # LuaNESPlus
 
-LuaNESPlus is a Lua-based NES emulator with a standalone Windows frontend in
-development. The Windows desktop runtime supports separate **x86, x64 and ARM64 LuaJIT 2.1 + SDL3** packages. Each package contains native binaries for one architecture; never mix DLLs between them.
+LuaNESPlus is a Lua-based NES emulator with standalone Windows and Linux frontends. Windows packages are available for **x86 and x64**; Linux AppImages are built separately for **i386, amd64, armhf, arm64, ppc64el and riscv64**. Every native executable and library must match its target architecture. Windows ARM64 is not a supported target.
 
 The emulator core remains Lua modules (CPU, PPU, APU, ROM/mappers, palette and
-controller logic). The standalone UI is built with SDL3, SDL_ttf and SDL3_image through
-LuaJIT FFI. LÖVE is no longer a runtime dependency of the standalone target.
+controller logic). The standalone UI is built with SDL3, SDL_ttf and SDL3_image
+through LuaJIT FFI. LÖVE is no longer a runtime dependency of the standalone target.
 
 ## Current status
 
@@ -61,17 +60,19 @@ first-crossing behavior.
 
 ## Build for Windows
 
-See [Windows x86 build and packaging](docs/WINDOWS_X86_BUILD.md) for the
-32-bit pipeline, and [Windows x64 and ARM64 builds](docs/WINDOWS_X64_ARM64_BUILD.md)
-for native 64-bit and ARM64 compiler, LuaJIT, DLL and packaging instructions.
+See [Windows x86 build and packaging](docs/WINDOWS_X86_BUILD.md) and
+[Windows x64 build and packaging](docs/WINDOWS_X64_BUILD.md). The Windows
+runtime uses matching SDL3 DLLs and the Windows-native file and folder pickers.
 
-The top-bar Open action uses the Windows native file picker for `.nes`, `.fds`, `.nez`, `.unf`, and `.unif` cartridge images. The Credits window renders Markdown formatting from `assets/CREDITS.MD` and displays `assets/banner.png` above its Close button (requires the matching x86 SDL3_image runtime).
+## Build for Linux
 
-The development entry point is:
+See [Linux AppImage builds](build/linux/README.md) for native builds targeting
+i386, amd64, armhf, arm64, ppc64el and riscv64. Each artifact is built with a
+matching LuaJIT runtime, SDL3 libraries and AppImage type-2 runtime. Linux
+settings use XDG config paths; Zenity or KDialog provides native file pickers.
 
-    luajit.exe standalone.lua
-
-A staged package is launched with run.bat.
+The development entry point is `luajit standalone.lua` from the repository
+root.
 
 ## Emulator background
 
