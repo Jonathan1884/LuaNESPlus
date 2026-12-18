@@ -1,17 +1,19 @@
 # Standalone GUI development
 
-The standalone Windows frontend uses LuaJIT 2.1 and SDL3. Native runtime
-packages are maintained separately for x86, x64 and ARM64; every native DLL
-must match the selected process architecture.
-
-For reproducible compiler, LuaJIT, runtime DLL and packaging instructions:
+The standalone frontend uses LuaJIT 2.1 and SDL3 on Windows and Linux.
 
 - [Windows x86 build](WINDOWS_X86_BUILD.md)
-- [Windows x64 and ARM64 builds](WINDOWS_X64_ARM64_BUILD.md)
+- [Windows x64 build](WINDOWS_X64_BUILD.md)
+- [Linux AppImage builds](../build/linux/README.md)
 
-From the repository root, with the matching architecture's runtime DLLs and
-fonts staged:
+From the repository root, with the matching platform's LuaJIT and SDL3 runtime
+available:
 
-    luajit.exe standalone.lua
+    luajit standalone.lua
 
-The GUI stores settings under %APPDATA%\LuaNESPlus\settings.ini.
+Windows settings are stored under `%APPDATA%\\LuaNESPlus\\settings.ini`.
+Linux settings are stored under
+`$XDG_CONFIG_HOME/LuaNESPlus/settings.ini`, falling back to
+`$HOME/.config/LuaNESPlus/settings.ini`.
+
+Linux desktop file and folder selection requires Zenity or KDialog.
