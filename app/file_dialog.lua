@@ -6,7 +6,7 @@ if package.config:sub(1,1)~=string.char(92) then
   if not pipe then return nil,err end
   local output=pipe:read("*a") or ""
   local ok,why,code=pipe:close()
-  output=output:gsub("[\\r\\n]+$","")
+  output=output:gsub("[\r\n]+$","")
   if output~="" then return output end
   if code==127 then return nil,"Required native file picker utility was not found." end
   return nil,"cancelled"
@@ -16,7 +16,7 @@ if package.config:sub(1,1)~=string.char(92) then
   if jit and jit.os=="OSX" then
    local script='set pickedFile to choose file with prompt "'..tostring(title_text or "Open NES cartridge"):gsub('"','\\"')..'"'
    if initial then script=script..' default location POSIX file "'..initial:gsub('"','\\"')..'"' end
-   script=script..'\\nPOSIX path of pickedFile'
+   script=script..string.char(10)..'POSIX path of pickedFile'
    return execute_dialog("osascript -e "..quote(script))
   end
   local filters=filter_patterns or "*.nes *.fds *.nez *.unf *.unif"
