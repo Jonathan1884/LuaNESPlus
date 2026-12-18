@@ -1,4 +1,5 @@
 -- Per-user settings paths for Windows, macOS and Linux.
+local M={}
 local is_windows=package.config:sub(1,1)==string.char(92)
 local is_macos=jit and jit.os=="OSX"
 if is_windows then
