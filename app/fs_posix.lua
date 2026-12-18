@@ -6,10 +6,9 @@ if is_macos then
  typedef struct LNP_DIR LNP_DIR;
  typedef struct {
   unsigned long long d_ino;
-  long long d_off;
   unsigned short d_reclen;
   unsigned char d_type;
-  unsigned short d_namlen;
+  unsigned char d_namlen;
   char d_name[1024];
  } LNP_DIRENT;
  LNP_DIR *opendir(const char *);
