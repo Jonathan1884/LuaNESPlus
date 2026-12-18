@@ -14,7 +14,7 @@ if package.config:sub(1,1)~=string.char(92) then
  function M.choose(initial_directory)
   local initial=initial_directory and initial_directory~="" and initial_directory or "."
   if jit and jit.os=="OSX" then
-   local script='set pickedFolder to choose folder with prompt "Choose games directory" default location POSIX file "'..initial:gsub('"','\\"')..'"\\nPOSIX path of pickedFolder'
+   local script='set pickedFolder to choose folder with prompt "Choose games directory" default location POSIX file "'..initial:gsub('"','\\"')..'"'..string.char(10)..'POSIX path of pickedFolder'
    return execute_dialog("osascript -e "..quote(script))
   end
   local command="if command -v zenity >/dev/null 2>&1; then zenity --file-selection --directory --title='Choose games directory' --filename="..
