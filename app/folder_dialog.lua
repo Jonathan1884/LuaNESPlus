@@ -6,7 +6,7 @@ if package.config:sub(1,1)~=string.char(92) then
   if not pipe then return nil,err end
   local output=pipe:read("*a") or ""
   local ok,why,code=pipe:close()
-  output=output:gsub("[\\r\\n]+$","")
+  output=output:gsub("[\r\n]+$","")
   if output~="" then return output end
   if code==127 then return nil,"Required native folder picker utility was not found." end
   return nil
