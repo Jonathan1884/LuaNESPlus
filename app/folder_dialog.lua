@@ -1,18 +1,22 @@
 local M={}
 if package.config:sub(1,1)~=string.char(92) then
- local function quote(s) return "'"..tostring(s or ""):gsub("'", "'\\''").."'" end
+ local function quote(s) return "'"..tostring(s or ""):gsub("'","'\\''").."'" end
  local function execute_dialog(command)
   local pipe,err=io.popen(command.." 2>/dev/null","r")
   if not pipe then return nil,err end
   local output=pipe:read("*a") or ""
   local ok,why,code=pipe:close()
-  output=output:gsub("[\r\n]+$","")
+  output=output:gsub("[\\r\\n]+$","")
   if output~="" then return output end
-  if code==127 then return nil,"Install zenity or kdialog to use the folder picker." end
+  if code==127 then return nil,"Required native folder picker utility was not found." end
   return nil
  end
  function M.choose(initial_directory)
   local initial=initial_directory and initial_directory~="" and initial_directory or "."
+  if jit and jit.os=="OSX" then
+   local script='set pickedFolder to choose folder with prompt "Choose games directory" default location POSIX file "'..initial:gsub('"','\\"')..'"\\nPOSIX path of pickedFolder'
+   return execute_dialog("osascript -e "..quote(script))
+  end
   local command="if command -v zenity >/dev/null 2>&1; then zenity --file-selection --directory --title='Choose games directory' --filename="..
    quote(initial:gsub("/+$","").."/").."; elif command -v kdialog >/dev/null 2>&1; then kdialog --getexistingdirectory "..
    quote(initial).." --title 'Choose games directory'; else exit 127; fi"
@@ -21,6 +25,7 @@ if package.config:sub(1,1)~=string.char(92) then
  return M
 end
 local ffi=require("ffi")
+
 ffi.cdef[[
 typedef unsigned short WCHAR; typedef long HRESULT;
 typedef struct {
