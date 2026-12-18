@@ -34,7 +34,7 @@ if is_windows then
   if k.GetEnvironmentVariableW(name,value,needed)==0 then return nil,"Could not read APPDATA" end
   local root=to_utf8(value)
   if not root then return nil,"Could not convert APPDATA to UTF-8" end
-  return root.."\\\\LuaNESPlus"
+  return root.."\\LuaNESPlus"
  end
  function M.ensure_directory(path)
   local wide=to_wide(path)
@@ -83,6 +83,6 @@ function M.get_settings_path()
  if not directory then return nil,err end
  local ok,create_err=M.ensure_directory(directory)
  if not ok then return nil,create_err end
- return directory..(is_windows and "\\\\settings.ini" or "/settings.ini")
+ return directory..(is_windows and "\\settings.ini" or "/settings.ini")
 end
 return M
