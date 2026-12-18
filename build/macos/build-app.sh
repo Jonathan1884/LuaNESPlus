@@ -37,6 +37,9 @@ for lib in libSDL3.dylib libSDL3_ttf.dylib libSDL3_image.dylib; do
 done
 
 JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
+MIN_MACOS_VERSION=10.15
+if [[ "$TARGET" == "arm64" ]]; then MIN_MACOS_VERSION=11.0; fi
+rm -rf "$ROOT/build/macos/luajit-stage"
 APP="$ROOT/dist/LuaNESPlus-macOS-$OUTPUT_ARCH.app"
 CONTENTS="$APP/Contents"
 RESOURCES="$CONTENTS/Resources"
@@ -79,7 +82,7 @@ exec "$HERE/luajit" standalone.lua "$@"
 LAUNCHER
 chmod +x "$CONTENTS/MacOS/LuaNESPlus" "$CONTENTS/MacOS/luajit"
 
-cat > "$CONTENTS/Info.plist" <<'PLIST'
+cat > "$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -91,7 +94,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>0.1.2</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>LuaNESPlus</string>
-  <key>LSMinimumSystemVersion</key><string>10.15</string>
+  <key>LSMinimumSystemVersion</key><string>$MIN_MACOS_VERSION</string>
 </dict>
 </plist>
 PLIST
