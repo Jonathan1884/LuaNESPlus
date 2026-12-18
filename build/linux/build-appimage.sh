@@ -9,12 +9,12 @@ if [[ -z "$ARCH_NAME" ]]; then
 fi
 
 case "$ARCH_NAME" in
-  i386)    HOST_ARCH=i686;    APPIMAGE_ARCH=i686;    ELF_MATCH='Intel 80386' ;;
-  amd64)   HOST_ARCH=x86_64;  APPIMAGE_ARCH=x86_64;  ELF_MATCH='X86-64' ;;
-  armhf)   HOST_ARCH=armv7l;  APPIMAGE_ARCH=armhf;   ELF_MATCH='ARM' ;;
-  arm64)   HOST_ARCH=aarch64; APPIMAGE_ARCH=aarch64; ELF_MATCH='AArch64' ;;
-  ppc64el) HOST_ARCH=ppc64le; APPIMAGE_ARCH=ppc64le; ELF_MATCH='64-bit.*PowerPC' ;;
-  riscv64) HOST_ARCH=riscv64; APPIMAGE_ARCH=riscv64; ELF_MATCH='RISC-V' ;;
+  i386)    HOST_ARCH=i686;    APPIMAGE_ARCH=i686;    ELF_CLASS='ELF32'; ELF_MATCH='Intel 80386' ;;
+  amd64)   HOST_ARCH=x86_64;  APPIMAGE_ARCH=x86_64;  ELF_CLASS='ELF64'; ELF_MATCH='X86-64' ;;
+  armhf)   HOST_ARCH=armv7l;  APPIMAGE_ARCH=armhf;   ELF_CLASS='ELF32'; ELF_MATCH='ARM' ;;
+  arm64)   HOST_ARCH=aarch64; APPIMAGE_ARCH=aarch64; ELF_CLASS='ELF64'; ELF_MATCH='AArch64' ;;
+  ppc64el) HOST_ARCH=ppc64le; APPIMAGE_ARCH=ppc64le; ELF_CLASS='ELF64'; ELF_MATCH='PowerPC64' ;;
+  riscv64) HOST_ARCH=riscv64; APPIMAGE_ARCH=riscv64; ELF_CLASS='ELF64'; ELF_MATCH='RISC-V' ;;
   *) echo "Unsupported target: $ARCH_NAME" >&2; exit 2 ;;
 esac
 
@@ -81,7 +81,7 @@ cat > "$APPDIR/usr/share/applications/luanesplus.desktop" <<'DESKTOP'
 Type=Application
 Name=LuaNESPlus
 Comment=Lua-based Nintendo Entertainment System emulator
-Exec=luanesplus
+Exec=AppRun
 Icon=luanesplus
 Categories=Game;Emulator;
 Terminal=false
@@ -98,11 +98,12 @@ chmod +x "$APPDIR/AppRun"
 
 # Check the LuaJIT executable before wrapping it in an AppImage runtime.
 BIN_DESC="$(file -b "$APPDIR/usr/bin/luajit")"
-if ! grep -Eiq "$ELF_MATCH" <<<"$BIN_DESC"; then
+ELF_HEADER="$(readelf -h "$APPDIR/usr/bin/luajit")"
+if ! grep -q "$ELF_CLASS" <<<"$ELF_HEADER" || ! grep -Eiq "$ELF_MATCH" <<<"$BIN_DESC"; then
   echo "LuaJIT executable has the wrong architecture: $BIN_DESC" >&2
+  echo "$ELF_HEADER" >&2
   exit 1
 fi
-readelf -h "$APPDIR/usr/bin/luajit" >/dev/null
 
 OUTPUT="$OUTDIR/LuaNESPlus-$ARCH_NAME.AppImage"
 export ARCH="$APPIMAGE_ARCH"
