@@ -11,7 +11,7 @@ Dolphin-inspired desktop interface and a standalone Windows runtime.
 ## Build Information
 
 **v0.3.00 (Stable)**
-Released: December 6, 2026
+Released: December 18, 2026
 
 v0.3.00 adds various compilation options:
 Windows x64 support
